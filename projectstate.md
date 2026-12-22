@@ -15,6 +15,8 @@ USB to RS485 converter.
 
 ## Next
 
+Design of the complete app: [2026-12-23](documentation/2026-12-23-complete-app-design.md), waiting for approval.
+
 1. Connect the USB port to the UI: permission, driver selection, connect, disconnect
 2. Run terminal commands and macros, show responses in the terminal
 3. Validate every response: CRC, exception, slave ID, function
