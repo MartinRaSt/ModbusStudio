@@ -141,7 +141,16 @@
     <string name="macro_device_only">Jen pro zařízení %1$s</string>
     <string name="macro_global">Pro všechna zařízení</string>
     <string name="macro_device">Pro toto zařízení</string>
-    <string name="macro_output">Výsledek posledního spuštění</string>
-    <string name="macro_error">CHYBA: %1$s</string>
     <string name="macro_delete_title">Smazat toto makro?</string>
+    <string name="script_error">Chyba na řádku %1$d: %2$s</string>
+    <string name="script_empty">Makro neobsahuje žádný příkaz.</string>
+    <string name="script_unknown">Takový příkaz neexistuje.</string>
+    <string name="script_missing">Na řádku něco chybí.</string>
+    <string name="script_extra">Na řádku je něco navíc.</string>
+    <string name="script_type">Takový typ hodnoty neexistuje.</string>
+    <string name="script_expression">Výpočet není správně. Použijte x, čísla, + - * / a závorky.</string>
+    <string name="error_no_value">Není co zapsat, protože se čtení nepodařilo.</string>
+    <string name="example_device">Ukázkové zařízení</string>
+    <string name="example_macro_registers">Ukázka: číst 2 registry každou sekundu</string>
+    <string name="example_macro_bytes">Ukázka: přečíst 5 bajtů</string>
 </resources>

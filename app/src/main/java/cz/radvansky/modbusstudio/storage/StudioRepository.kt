@@ -3,6 +3,9 @@ package cz.radvansky.modbusstudio.storage
 
 import android.content.Context
 import android.util.AtomicFile
+import cz.radvansky.modbusstudio.R
+import cz.radvansky.modbusstudio.macro.Sample
+import cz.radvansky.modbusstudio.macro.ValueRun
 import cz.radvansky.modbusstudio.model.*
 import cz.radvansky.modbusstudio.protocol.toHex
 import cz.radvansky.modbusstudio.session.CommEvent
@@ -19,6 +22,7 @@ class StudioRepository(private val context: Context) {
     private val macrosFile = File(context.filesDir, "macros.json")
     private val smtpFile = File(context.filesDir, "smtp.json")
     val logsDir = File(context.getExternalFilesDir(null), "logs").apply { mkdirs() }
+    val valuesDir = File(context.getExternalFilesDir(null), "values").apply { mkdirs() }
     val shotsDir = File(context.cacheDir, "shots").apply { mkdirs() }
 
     private var activeLogFile: File? = null
@@ -27,8 +31,7 @@ class StudioRepository(private val context: Context) {
     fun loadDevices(): List<DeviceProfile> {
         if (!devicesFile.exists()) {
             val defaults = listOf(
-                DeviceProfile("dev-5", 5, "Device ID05 (@9600)", 9600, 0, 1, WordOrder.ABCD, "Coils 4000"),
-                DeviceProfile("dev-1", 1, "Controller ID01 (@9600)", 9600, 0, 1, WordOrder.CDAB, "Holding regs")
+                DeviceProfile("dev-1", 1, context.getString(R.string.example_device))
             )
             saveDevices(defaults)
             return defaults
@@ -68,9 +71,8 @@ class StudioRepository(private val context: Context) {
     fun loadMacros(): List<MacroDefinition> {
         if (!macrosFile.exists()) {
             val defaults = listOf(
-                MacroDefinition("m-coil-4000", "ID05 Coil 4000 (16 bit = 2B)", "dev-5", "READ_COIL 5 4000 16"),
-                MacroDefinition("m-neg-temp", "Signed value / 100", null, "READ_HR 5 100 1 INT16 CALC x / 100"),
-                MacroDefinition("m-double", "Write double 12.345", null, "WRITE_REG_VAL 5 300 FLOAT64 12.345")
+                MacroDefinition("m-registers", context.getString(R.string.example_macro_registers), null, "READ_HR @ 100 2 INT16", 0, 1000),
+                MacroDefinition("m-bytes", context.getString(R.string.example_macro_bytes), null, "READ_HR @ 100 3 HEX BYTES 5")
             )
             saveMacros(defaults)
             return defaults
@@ -83,7 +85,8 @@ class StudioRepository(private val context: Context) {
                 name = o.getString("name"),
                 deviceId = if (o.isNull("deviceId")) null else o.getString("deviceId"),
                 script = o.getString("script"),
-                verified = o.optBoolean("verified", false)
+                repeat = o.optInt("repeat", 1),
+                intervalMs = o.optLong("intervalMs", 1000)
             )
         }
     }
@@ -94,7 +97,7 @@ class StudioRepository(private val context: Context) {
             arr.put(JSONObject().apply {
                 put("id", m.id); put("name", m.name)
                 put("deviceId", m.deviceId ?: JSONObject.NULL)
-                put("script", m.script); put("verified", m.verified)
+                put("script", m.script); put("repeat", m.repeat); put("intervalMs", m.intervalMs)
             })
         }
         macrosFile.replaceText(arr.toString(2))
@@ -125,10 +128,25 @@ class StudioRepository(private val context: Context) {
     @Synchronized
     fun startNewLog(): File {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val f = generateSequence(0) { it + 1 }.map { File(logsDir, "modbus_$stamp" + (if (it == 0) "" else "_$it") + ".csv") }.first { !it.exists() }
+        val f = unusedFile(logsDir, "modbus_$stamp")
         f.writeText("timestamp;direction;mode;payload;detail\n")
         activeLogFile = f
         return f
+    }
+
+    private fun unusedFile(dir: File, name: String): File =
+        generateSequence(0) { it + 1 }.map { File(dir, name + (if (it == 0) "" else "_$it") + ".csv") }.first { !it.exists() }
+
+    /** A file with one column per series; an empty cell is a failed read. */
+    fun startValues(run: ValueRun): File {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        return unusedFile(valuesDir, (if (run.simulated) "simulation_" else "values_") + stamp)
+            .apply { writeText((listOf("timestamp") + run.series).joinToString(";", postfix = "\n")) }
+    }
+
+    fun appendValues(file: File, sample: Sample) {
+        val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US).format(Date(sample.timeMs))
+        file.appendText((listOf(time) + sample.values.map { it?.toString() ?: "" }).joinToString(";", postfix = "\n"))
     }
 
     /** After a restart continues in the newest log. */

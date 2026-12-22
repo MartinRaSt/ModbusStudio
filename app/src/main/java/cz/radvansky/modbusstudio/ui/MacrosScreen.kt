@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
-import cz.radvansky.modbusstudio.macro.ExtendedMacroRunner
 import cz.radvansky.modbusstudio.model.MacroDefinition
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -30,15 +29,12 @@ fun MacrosScreen(vm: StudioViewModel) {
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { BigButton(stringResource(R.string.macro_add), { editId = null; editing = true }) }
-        if (vm.macroOutput.isNotEmpty()) item {
-            Section(stringResource(R.string.macro_output)) { for (line in vm.macroOutput) Text(line) }
-        }
         items(vm.macros.filter { it.deviceId == null || it.deviceId == vm.selectedDeviceId }, key = { it.id }) { m ->
             Section(m.name) {
                 Text(stringResource(if (m.deviceId == null) R.string.macro_global else R.string.macro_device))
                 Text(m.script, fontFamily = FontFamily.Monospace)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(stringResource(R.string.macro_run), { if (ExtendedMacroRunner.writes(m.script)) confirmRun = m else vm.runMacro(m) }, enabled = vm.isConnected && !vm.busy)
+                    BigButton(stringResource(R.string.macro_run), { if (m.script.contains("WRITE", true)) confirmRun = m else vm.runMacro(m) }, enabled = vm.isConnected && !vm.busy)
                     BigOutlinedButton(stringResource(R.string.edit), { editId = m.id; editing = true }, enabled = !vm.busy)
                     BigOutlinedButton(stringResource(R.string.delete), { confirmDelete = m }, enabled = !vm.busy)
                 }
@@ -67,7 +63,7 @@ private fun MacroEditor(vm: StudioViewModel, macro: MacroDefinition?, onClose: (
             Text(stringResource(R.string.macro_help))
             BigSwitch(stringResource(R.string.macro_device_only, vm.selectedDevice?.name ?: ""), deviceOnly, { deviceOnly = it })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton(stringResource(R.string.save), { vm.saveMacro(macro?.id, name.trim(), deviceOnly, script); onClose() }, enabled = name.isNotBlank() && script.isNotBlank())
+                BigButton(stringResource(R.string.save), { vm.saveMacro(macro?.id, name.trim(), deviceOnly, script, 1, 1000); onClose() }, enabled = name.isNotBlank() && script.isNotBlank())
                 BigOutlinedButton(stringResource(R.string.cancel), onClose)
             }
         }

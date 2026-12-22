@@ -6,7 +6,8 @@ import cz.radvansky.modbusstudio.model.WordOrder
 
 enum class InputError {
     EMPTY, BAD_HEX, FRAME_TOO_SHORT, FRAME_TOO_LONG, CRC_MISMATCH,
-    BAD_SLAVE, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE
+    BAD_SLAVE, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE,
+    EMPTY_SCRIPT, UNKNOWN_COMMAND, MISSING_PARAMETER, TOO_MANY_PARAMETERS, BAD_TYPE, BAD_EXPRESSION
 }
 
 class InputException(val error: InputError) : IllegalArgumentException(error.name)
@@ -77,7 +78,7 @@ data class CommandForm(
 
     fun build(slaveId: Int, order: WordOrder): BuiltCommand {
         if (slaveId !in 1..247) fail(InputError.BAD_SLAVE)
-        val addr = parseAddress()
+        val addr = startAddress()
         if (isRead) {
             val range = readRange(addr)
             val frame = when (function) {
@@ -127,7 +128,8 @@ data class CommandForm(
         return bytes.toList().chunked(2).map { (hi, lo) -> ((hi.toInt() and 0xFF) shl 8) or (lo.toInt() and 0xFF) }
     }
 
-    private fun parseAddress(): Int {
+    /** The address as it is sent. */
+    fun startAddress(): Int {
         val text = address.trim()
         if (documentationAddress) return fromDocumentation(text.toIntOrNull() ?: fail(InputError.BAD_ADDRESS))
         val n = if (text.startsWith("0x", ignoreCase = true)) text.drop(2).toIntOrNull(16) else text.toIntOrNull()

@@ -23,7 +23,9 @@ data class MacroDefinition(
     val name: String,
     val deviceId: String? = null,
     val script: String,
-    val verified: Boolean = false
+    /** 0 means until stopped. */
+    val repeat: Int = 1,
+    val intervalMs: Long = 1000
 )
 
 data class SmtpConfig(

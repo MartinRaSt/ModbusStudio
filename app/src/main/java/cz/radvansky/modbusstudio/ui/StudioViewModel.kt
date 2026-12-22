@@ -11,12 +11,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cz.radvansky.modbusstudio.R
-import cz.radvansky.modbusstudio.macro.ExtendedMacroRunner
+import cz.radvansky.modbusstudio.macro.MacroRunner
+import cz.radvansky.modbusstudio.macro.NoValueException
+import cz.radvansky.modbusstudio.macro.ScriptException
+import cz.radvansky.modbusstudio.macro.ValueRun
+import cz.radvansky.modbusstudio.macro.parseScript
+import cz.radvansky.modbusstudio.macro.seriesNames
 import cz.radvansky.modbusstudio.mail.MailExporter
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.SmtpConfig
 import cz.radvansky.modbusstudio.model.ValueType
+import cz.radvansky.modbusstudio.protocol.InputException
 import cz.radvansky.modbusstudio.protocol.ModbusCodec
 import cz.radvansky.modbusstudio.protocol.ModbusError
 import cz.radvansky.modbusstudio.protocol.ModbusException
@@ -79,7 +85,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<UiText?>(null)
     var lastResult by mutableStateOf<String?>(null)
         private set
-    val macroOutput = mutableStateListOf<String>()
+    var run by mutableStateOf<ValueRun?>(null)
+        private set
+    var valuesFile by mutableStateOf<File?>(null)
+        private set
 
     /** Newest first. */
     val lines = mutableStateListOf<CommLine>()
@@ -149,15 +158,36 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (format.bitCount != null) bits(payload).take(format.bitCount).joinToString("  ")
         else ValueConverter.decodeAll(payload.copyOf(format.usedBytes), format.type, device.wordOrder).joinToString("   ")
 
-    fun runMacro(macro: MacroDefinition) = runJob { device ->
-        macroOutput.clear()
-        ExtendedMacroRunner(session).run(macro.script, device) { line, result ->
-            val text = result.fold({ it }, { e ->
-                getApplication<Application>().getString(R.string.macro_error, (e as? ModbusException)?.let { errorText(it) } ?: e.message)
-            })
-            macroOutput += if (text.isEmpty()) line else "$line\n    $text"
-            if ((result.exceptionOrNull() as? ModbusException)?.error == ModbusError.DISCONNECTED) throw result.exceptionOrNull()!!
+    /** Results are in [run], written also to [valuesFile] when the script reads numbers. */
+    fun runMacro(macro: MacroDefinition) {
+        val commands = try {
+            parseScript(macro.script)
+        } catch (e: ScriptException) {
+            message = UiText(R.string.script_error, e.line, getApplication<Application>().getString(inputErrorText(e.error)), isError = true)
+            return
         }
+        runJob { device ->
+            var state = ValueRun(macro.id, macro.name, connection == Connection.SIMULATED, seriesNames(commands), macro.repeat)
+            run = state
+            valuesFile = null
+            withContext(Dispatchers.Default) {
+                val file = if (state.series.isEmpty()) null else withContext(Dispatchers.IO) { repo.startValues(state) }
+                withContext(Dispatchers.Main) { valuesFile = file }
+                MacroRunner(session).run(commands, device, macro.repeat, macro.intervalMs) { cycle ->
+                    state = state.add(cycle)
+                    if (file != null) withContext(Dispatchers.IO) { repo.appendValues(file, state.samples.last()) }
+                    withContext(Dispatchers.Main) { run = state }
+                }
+            }
+        }
+    }
+
+    /** Text for an error of a single command. */
+    fun commandErrorText(e: Exception): String = when (e) {
+        is ModbusException -> errorText(e)
+        is InputException -> getApplication<Application>().getString(inputErrorText(e.error))
+        is NoValueException -> getApplication<Application>().getString(R.string.error_no_value)
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     private fun runJob(block: suspend (DeviceProfile) -> Unit) {
@@ -198,10 +228,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun showError(@StringRes id: Int) { message = UiText(id, isError = true) }
 
-    private suspend fun record(event: CommEvent) {
+    private suspend fun record(event: CommEvent) = withContext(Dispatchers.Main) {
         lines.add(0, CommLine(lineId++, Date(), event))
         if (lines.size > MAX_LINES) lines.removeAt(lines.lastIndex)
-        if (!settings.recordToFile) return
+        if (!settings.recordToFile) return@withContext
         try {
             withContext(Dispatchers.IO) { repo.appendLog(event) }
         } catch (e: java.io.IOException) {
@@ -209,6 +239,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             updateSettings(settings.copy(recordToFile = false))
             showError(R.string.error_log_write)
         }
+    }
+
+    /** Loads devices and macros again after they were restored from a backup. */
+    fun reloadData() {
+        devices = repo.loadDevices()
+        macros = repo.loadMacros()
+        if (selectedDevice == null) selectedDeviceId = devices.firstOrNull()?.id ?: ""
     }
 
     private fun persist(save: () -> Unit) {
@@ -239,8 +276,8 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         persist { repo.saveMacros(macros) }
     }
 
-    fun saveMacro(id: String?, name: String, deviceScoped: Boolean, script: String) {
-        val item = MacroDefinition(id ?: UUID.randomUUID().toString(), name, if (deviceScoped) selectedDeviceId.ifBlank { null } else null, script)
+    fun saveMacro(id: String?, name: String, deviceScoped: Boolean, script: String, repeat: Int, intervalMs: Long) {
+        val item = MacroDefinition(id ?: UUID.randomUUID().toString(), name, if (deviceScoped) selectedDeviceId.ifBlank { null } else null, script, repeat, intervalMs)
         macros = if (id == null) macros + item else macros.map { if (it.id == id) item else it }
         persist { repo.saveMacros(macros) }
     }

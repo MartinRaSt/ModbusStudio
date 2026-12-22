@@ -256,7 +256,7 @@ private fun typeName(type: ValueType): Int = when (type) {
     ValueType.FLOAT64 -> R.string.type_float64
 }
 
-private fun inputErrorText(error: InputError): Int = when (error) {
+fun inputErrorText(error: InputError): Int = when (error) {
     InputError.EMPTY -> R.string.input_empty
     InputError.BAD_HEX -> R.string.input_bad_hex
     InputError.FRAME_TOO_SHORT -> R.string.input_too_short
@@ -269,4 +269,10 @@ private fun inputErrorText(error: InputError): Int = when (error) {
     InputError.TOO_MANY -> R.string.input_too_many
     InputError.PAST_END -> R.string.input_past_end
     InputError.BAD_VALUE -> R.string.input_value
+    InputError.EMPTY_SCRIPT -> R.string.script_empty
+    InputError.UNKNOWN_COMMAND -> R.string.script_unknown
+    InputError.MISSING_PARAMETER -> R.string.script_missing
+    InputError.TOO_MANY_PARAMETERS -> R.string.script_extra
+    InputError.BAD_TYPE -> R.string.script_type
+    InputError.BAD_EXPRESSION -> R.string.script_expression
 }

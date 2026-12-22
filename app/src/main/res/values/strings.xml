@@ -143,7 +143,16 @@
     <string name="macro_device_only">Only for the device %1$s</string>
     <string name="macro_global">For all devices</string>
     <string name="macro_device">For this device</string>
-    <string name="macro_output">Result of the last run</string>
-    <string name="macro_error">ERROR: %1$s</string>
     <string name="macro_delete_title">Delete this macro?</string>
+    <string name="script_error">Error on line %1$d: %2$s</string>
+    <string name="script_empty">The macro has no command.</string>
+    <string name="script_unknown">This command does not exist.</string>
+    <string name="script_missing">Something is missing on the line.</string>
+    <string name="script_extra">There is something extra on the line.</string>
+    <string name="script_type">This type of value does not exist.</string>
+    <string name="script_expression">The calculation is not correct. Use x, numbers, + - * / and brackets.</string>
+    <string name="error_no_value">There is no value to write, because reading failed.</string>
+    <string name="example_device">Example device</string>
+    <string name="example_macro_registers">Example: read 2 registers every second</string>
+    <string name="example_macro_bytes">Example: read 5 bytes</string>
 </resources>

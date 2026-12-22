@@ -13,13 +13,10 @@ object ValueConverter {
         ValueType.ASCII -> String(bytes, Charsets.US_ASCII).map { if (it.code in 32..126) it else '.' }.joinToString("")
         ValueType.UINT16 -> readU16(bytes, 0).toString()
         ValueType.INT16 -> readU16(bytes, 0).toShort().toString()
-        ValueType.UINT32 -> (reorder32(bytes, order).int.toLong() and 0xFFFF_FFFFL).toString()
-        ValueType.INT32 -> reorder32(bytes, order).int.toString()
-        ValueType.FLOAT32 -> reorder32(bytes, order).float.toString()
-        ValueType.FLOAT64 -> {
-            require(bytes.size >= 8) { "Need 8 bytes for double" }
-            ByteBuffer.wrap(bytes, 0, 8).order(ByteOrder.BIG_ENDIAN).double.toString()
-        }
+        ValueType.UINT32 -> (reorder(bytes, 4, order).int.toLong() and 0xFFFF_FFFFL).toString()
+        ValueType.INT32 -> reorder(bytes, 4, order).int.toString()
+        ValueType.FLOAT32 -> reorder(bytes, 4, order).float.toString()
+        ValueType.FLOAT64 -> reorder(bytes, 8, order).double.toString()
     }
 
     fun encodeRegisters(rawText: String, type: ValueType, order: WordOrder = WordOrder.ABCD): List<Int> = when (type) {
@@ -30,15 +27,15 @@ object ValueConverter {
             val range = if (type == ValueType.UINT32) 0..0xFFFF_FFFFL else Int.MIN_VALUE.toLong()..Int.MAX_VALUE
             require(v in range) { "Value out of range" }
             val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(v.toInt()).array()
-            splitWords(applyWordOrder32(b, order))
+            splitWords(applyWordOrder(b, order))
         }
         ValueType.FLOAT32 -> {
             val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(decimal(rawText).toFloat().also { require(it.isFinite()) { "Value out of range" } }).array()
-            splitWords(applyWordOrder32(b, order))
+            splitWords(applyWordOrder(b, order))
         }
         ValueType.FLOAT64 -> {
             val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(decimal(rawText)).array()
-            splitWords(b)
+            splitWords(applyWordOrder(b, order))
         }
         ValueType.ASCII -> {
             val bytes = rawText.toByteArray(Charsets.US_ASCII)
@@ -61,7 +58,7 @@ object ValueConverter {
         val cleaned = expr.trim()
         if (cleaned.isEmpty() || cleaned == "x") return x
         val tokens = tokenize(cleaned.replace("x", "(${x})"))
-        return ExprParser(tokens).parseExpr()
+        return ExprParser(tokens).parseAll()
     }
 
     private fun readU16(bytes: ByteArray, offset: Int): Int =
@@ -70,16 +67,16 @@ object ValueConverter {
     private fun splitWords(bytes: ByteArray): List<Int> =
         (0 until bytes.size step 2).map { readU16(bytes, it) }
 
-    private fun reorder32(bytes: ByteArray, order: WordOrder): ByteBuffer {
-        require(bytes.size >= 4) { "Need 4 bytes" }
-        return ByteBuffer.wrap(applyWordOrder32(bytes.copyOfRange(0, 4), order)).order(ByteOrder.BIG_ENDIAN)
+    private fun reorder(bytes: ByteArray, size: Int, order: WordOrder): ByteBuffer {
+        require(bytes.size >= size) { "Need $size bytes" }
+        return ByteBuffer.wrap(applyWordOrder(bytes.copyOf(size), order))
     }
 
-    private fun applyWordOrder32(b: ByteArray, order: WordOrder): ByteArray = when (order) {
-        WordOrder.ABCD -> byteArrayOf(b[0], b[1], b[2], b[3])
-        WordOrder.CDAB -> byteArrayOf(b[2], b[3], b[0], b[1])
-        WordOrder.BADC -> byteArrayOf(b[1], b[0], b[3], b[2])
-        WordOrder.DCBA -> byteArrayOf(b[3], b[2], b[1], b[0])
+    /** CDAB and DCBA reverse the registers, BADC and DCBA the bytes inside them. The same call converts back. */
+    private fun applyWordOrder(b: ByteArray, order: WordOrder): ByteArray {
+        val words = b.toList().chunked(2)
+        val ordered = if (order == WordOrder.CDAB || order == WordOrder.DCBA) words.reversed() else words
+        return ordered.flatMap { if (order == WordOrder.BADC || order == WordOrder.DCBA) it.reversed() else it }.toByteArray()
     }
 
     private fun tokenize(s: String): List<String> {
@@ -103,6 +100,8 @@ object ValueConverter {
 
     private class ExprParser(private val tokens: List<String>) {
         private var pos = 0
+        fun parseAll(): Double = parseExpr().also { require(pos == tokens.size) { "Unexpected '${tokens[pos]}' in expression" } }
+
         fun parseExpr(): Double {
             var v = parseTerm()
             while (pos < tokens.size && tokens[pos] in listOf("+", "-")) {
@@ -127,7 +126,8 @@ object ValueConverter {
             val t = tokens[pos++]
             return if (t == "(") {
                 val v = parseExpr()
-                if (pos < tokens.size && tokens[pos] == ")") pos++
+                require(tokens.getOrNull(pos) == ")") { "Missing )" }
+                pos++
                 v
             } else t.toDouble()
         }

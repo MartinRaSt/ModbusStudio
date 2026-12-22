@@ -2,5 +2,6 @@
 <!-- File: ModbusStudio/app/src/main/res/xml/file_paths.xml -->
 <paths>
     <external-files-path name="logs" path="logs/" />
+    <external-files-path name="values" path="values/" />
     <cache-path name="shots" path="shots/" />
 </paths>

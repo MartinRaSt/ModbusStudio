@@ -42,6 +42,13 @@ class ProtocolTest {
     }
 
     @Test
+    fun wordOrderAppliesToFloat64() {
+        assertEquals("1.0", ValueConverter.decode(parseHex("00 00 00 00 00 00 3F F0"), ValueType.FLOAT64, WordOrder.CDAB))
+        assertEquals(listOf(0, 0, 0, 0xF03F), ValueConverter.encodeRegisters("1", ValueType.FLOAT64, WordOrder.DCBA))
+        assertEquals("1", ValueConverter.decode(parseHex("00 01 00 00"), ValueType.UINT32, WordOrder.CDAB))
+    }
+
+    @Test
     fun expressionHandlesNegativeInputAndPrecedence() {
         assertEquals(-2.5, ValueConverter.evalExpression("x / 100", -250.0), 1e-9)
         assertEquals(2e-5, ValueConverter.evalExpression("x * 2", 1e-5), 1e-12)
