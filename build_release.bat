@@ -19,7 +19,7 @@ if not defined ANDROID_HOME set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 git diff --quiet HEAD
 if errorlevel 1 echo WARNING: there are uncommitted changes. Before publishing run commit_and_push.bat first.
 
-call gradlew.bat --console=plain :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
+call .\gradlew.bat --console=plain :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease
 if errorlevel 1 goto :failed
 
 set "VERSION="
