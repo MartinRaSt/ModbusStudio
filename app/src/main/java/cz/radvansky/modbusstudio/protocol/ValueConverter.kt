@@ -1,0 +1,126 @@
+// File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/protocol/ValueConverter.kt
+package cz.radvansky.modbusstudio.protocol
+
+import cz.radvansky.modbusstudio.model.ValueType
+import cz.radvansky.modbusstudio.model.WordOrder
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+object ValueConverter {
+
+    fun decode(bytes: ByteArray, type: ValueType, order: WordOrder = WordOrder.ABCD): String = when (type) {
+        ValueType.HEX -> bytes.toHex()
+        ValueType.ASCII -> String(bytes, Charsets.US_ASCII).map { if (it.code in 32..126) it else '.' }.joinToString("")
+        ValueType.UINT16 -> readU16(bytes, 0).toString()
+        ValueType.INT16 -> readU16(bytes, 0).toShort().toString()
+        ValueType.UINT32 -> (reorder32(bytes, order).int.toLong() and 0xFFFF_FFFFL).toString()
+        ValueType.INT32 -> reorder32(bytes, order).int.toString()
+        ValueType.FLOAT32 -> reorder32(bytes, order).float.toString()
+        ValueType.FLOAT64 -> {
+            require(bytes.size >= 8) { "Need 8 bytes for double" }
+            ByteBuffer.wrap(bytes, 0, 8).order(ByteOrder.BIG_ENDIAN).double.toString()
+        }
+    }
+
+    fun encodeRegisters(rawText: String, type: ValueType, order: WordOrder = WordOrder.ABCD): List<Int> = when (type) {
+        ValueType.UINT16 -> listOf(rawText.trim().toInt() and 0xFFFF)
+        ValueType.INT16 -> listOf(rawText.trim().toShort().toInt() and 0xFFFF)
+        ValueType.UINT32, ValueType.INT32 -> {
+            val v = rawText.trim().toLong()
+            val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(v.toInt()).array()
+            splitWords(applyWordOrder32(b, order))
+        }
+        ValueType.FLOAT32 -> {
+            val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(rawText.trim().toFloat()).array()
+            splitWords(applyWordOrder32(b, order))
+        }
+        ValueType.FLOAT64 -> {
+            val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(rawText.trim().toDouble()).array()
+            splitWords(b)
+        }
+        ValueType.ASCII -> {
+            val bytes = rawText.toByteArray(Charsets.US_ASCII)
+            val padded = if (bytes.size % 2 == 0) bytes else bytes + 0x00
+            (0 until padded.size step 2).map { readU16(padded, it) }
+        }
+        ValueType.HEX -> error("Use RAW_HEX for direct HEX frames")
+    }
+
+    fun evalExpression(expr: String, x: Double): Double {
+        val cleaned = expr.trim()
+        if (cleaned.isEmpty() || cleaned == "x") return x
+        val tokens = tokenize(cleaned.replace("x", "(${formatNum(x)})"))
+        return ExprParser(tokens).parseExpr()
+    }
+
+    private fun readU16(bytes: ByteArray, offset: Int): Int =
+        ((bytes[offset].toInt() and 0xFF) shl 8) or (bytes[offset + 1].toInt() and 0xFF)
+
+    private fun splitWords(bytes: ByteArray): List<Int> =
+        (0 until bytes.size step 2).map { readU16(bytes, it) }
+
+    private fun reorder32(bytes: ByteArray, order: WordOrder): ByteBuffer {
+        require(bytes.size >= 4) { "Need 4 bytes" }
+        return ByteBuffer.wrap(applyWordOrder32(bytes.copyOfRange(0, 4), order)).order(ByteOrder.BIG_ENDIAN)
+    }
+
+    private fun applyWordOrder32(b: ByteArray, order: WordOrder): ByteArray = when (order) {
+        WordOrder.ABCD -> byteArrayOf(b[0], b[1], b[2], b[3])
+        WordOrder.CDAB -> byteArrayOf(b[2], b[3], b[0], b[1])
+        WordOrder.BADC -> byteArrayOf(b[1], b[0], b[3], b[2])
+        WordOrder.DCBA -> byteArrayOf(b[3], b[2], b[1], b[0])
+    }
+
+    private fun formatNum(v: Double): String = if (v.isNaN() || v.isInfinite()) "0" else v.toString()
+
+    private fun tokenize(s: String): List<String> {
+        val out = mutableListOf<String>()
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            when {
+                c.isWhitespace() -> i++
+                c.isDigit() || c == '.' -> {
+                    val start = i
+                    while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] == 'e' || s[i] == 'E')) i++
+                    out += s.substring(start, i)
+                }
+                c in "+-*/()" -> { out += c.toString(); i++ }
+                else -> error("Invalid token '$c' in expression")
+            }
+        }
+        return out
+    }
+
+    private class ExprParser(private val tokens: List<String>) {
+        private var pos = 0
+        fun parseExpr(): Double {
+            var v = parseTerm()
+            while (pos < tokens.size && tokens[pos] in listOf("+", "-")) {
+                val op = tokens[pos++]
+                val r = parseTerm()
+                v = if (op == "+") v + r else v - r
+            }
+            return v
+        }
+        private fun parseTerm(): Double {
+            var v = parseFactor()
+            while (pos < tokens.size && tokens[pos] in listOf("*", "/")) {
+                val op = tokens[pos++]
+                val r = parseFactor()
+                v = if (op == "*") v * r else v / r
+            }
+            return v
+        }
+        private fun parseFactor(): Double {
+            if (pos < tokens.size && tokens[pos] == "-") { pos++; return -parseFactor() }
+            if (pos < tokens.size && tokens[pos] == "+") { pos++; return parseFactor() }
+            val t = tokens[pos++]
+            return if (t == "(") {
+                val v = parseExpr()
+                if (pos < tokens.size && tokens[pos] == ")") pos++
+                v
+            } else t.toDouble()
+        }
+    }
+}

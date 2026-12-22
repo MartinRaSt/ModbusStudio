@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File: ModbusStudio/app/src/main/res/xml/file_paths.xml -->
+<paths>
+    <external-files-path name="logs" path="logs/" />
+    <cache-path name="shots" path="shots/" />
+</paths>
