@@ -44,6 +44,8 @@ class ProtocolTest {
     @Test
     fun expressionHandlesNegativeInputAndPrecedence() {
         assertEquals(-2.5, ValueConverter.evalExpression("x / 100", -250.0), 1e-9)
+        assertEquals(2e-5, ValueConverter.evalExpression("x * 2", 1e-5), 1e-12)
+        assertThrows(IllegalArgumentException::class.java) { ValueConverter.evalExpression("x * 2", Double.NaN) }
         assertEquals(7.0, ValueConverter.evalExpression("1 + x * 2", 3.0), 1e-9)
     }
 }

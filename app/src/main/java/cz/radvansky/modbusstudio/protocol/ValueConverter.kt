@@ -23,19 +23,21 @@ object ValueConverter {
     }
 
     fun encodeRegisters(rawText: String, type: ValueType, order: WordOrder = WordOrder.ABCD): List<Int> = when (type) {
-        ValueType.UINT16 -> listOf(rawText.trim().toInt() and 0xFFFF)
+        ValueType.UINT16 -> listOf(rawText.trim().toInt().also { require(it in 0..0xFFFF) { "Value out of range" } })
         ValueType.INT16 -> listOf(rawText.trim().toShort().toInt() and 0xFFFF)
         ValueType.UINT32, ValueType.INT32 -> {
             val v = rawText.trim().toLong()
+            val range = if (type == ValueType.UINT32) 0..0xFFFF_FFFFL else Int.MIN_VALUE.toLong()..Int.MAX_VALUE
+            require(v in range) { "Value out of range" }
             val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(v.toInt()).array()
             splitWords(applyWordOrder32(b, order))
         }
         ValueType.FLOAT32 -> {
-            val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(rawText.trim().toFloat()).array()
+            val b = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(decimal(rawText).toFloat().also { require(it.isFinite()) { "Value out of range" } }).array()
             splitWords(applyWordOrder32(b, order))
         }
         ValueType.FLOAT64 -> {
-            val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(rawText.trim().toDouble()).array()
+            val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(decimal(rawText)).array()
             splitWords(b)
         }
         ValueType.ASCII -> {
@@ -46,10 +48,19 @@ object ValueConverter {
         ValueType.HEX -> error("Use RAW_HEX for direct HEX frames")
     }
 
+    /** Every whole value in [bytes]; HEX and ASCII are one text. */
+    fun decodeAll(bytes: ByteArray, type: ValueType, order: WordOrder): List<String> =
+        if (type.byteSize == 1) listOf(decode(bytes, type, order))
+        else bytes.toList().chunked(type.byteSize).filter { it.size == type.byteSize }.map { decode(it.toByteArray(), type, order) }
+
+    /** Accepts a decimal comma. */
+    private fun decimal(text: String): Double = text.trim().replace(',', '.').toDouble()
+
     fun evalExpression(expr: String, x: Double): Double {
+        require(x.isFinite()) { "The value read is not a number" }
         val cleaned = expr.trim()
         if (cleaned.isEmpty() || cleaned == "x") return x
-        val tokens = tokenize(cleaned.replace("x", "(${formatNum(x)})"))
+        val tokens = tokenize(cleaned.replace("x", "(${x})"))
         return ExprParser(tokens).parseExpr()
     }
 
@@ -71,8 +82,6 @@ object ValueConverter {
         WordOrder.DCBA -> byteArrayOf(b[3], b[2], b[1], b[0])
     }
 
-    private fun formatNum(v: Double): String = if (v.isNaN() || v.isInfinite()) "0" else v.toString()
-
     private fun tokenize(s: String): List<String> {
         val out = mutableListOf<String>()
         var i = 0
@@ -82,7 +91,7 @@ object ValueConverter {
                 c.isWhitespace() -> i++
                 c.isDigit() || c == '.' -> {
                     val start = i
-                    while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] == 'e' || s[i] == 'E')) i++
+                    while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] in "eE" || (s[i] in "+-" && s[i - 1] in "eE"))) i++
                     out += s.substring(start, i)
                 }
                 c in "+-*/()" -> { out += c.toString(); i++ }

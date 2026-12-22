@@ -1,10 +1,6 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/protocol/ModbusCodec.kt
 package cz.radvansky.modbusstudio.protocol
 
-import cz.radvansky.modbusstudio.model.WordOrder
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-
 object ModbusCodec {
 
     fun crc16(data: ByteArray, len: Int = data.size): Int {
@@ -85,6 +81,3 @@ object ModbusCodec {
 }
 
 fun ByteArray.toHex(): String = joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
-
-fun ByteBuffer.orderFor(order: WordOrder): ByteBuffer =
-    order(if (order == WordOrder.DCBA) ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN)

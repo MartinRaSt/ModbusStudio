@@ -1,8 +1,19 @@
 // File: ModbusStudio/app/build.gradle.kts
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+fun git(vararg args: String): String = providers.exec {
+    commandLine("git", *args)
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim()
+
+// The signing key is kept outside the public repository, see documentation/release.md
+val signing = File(System.getProperty("user.home"), ".android/modbusstudio/signing.properties")
+    .takeIf { it.exists() }?.let { file -> Properties().apply { file.inputStream().use { load(it) } } }
 
 android {
     namespace = "cz.radvansky.modbusstudio"
@@ -12,12 +23,30 @@ android {
         applicationId = "cz.radvansky.modbusstudio"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Grows with every commit, so each release can update the previous one
+        versionCode = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
+        versionName = "1.1"
+        buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }}\"")
+    }
+
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("storePassword")
+        }
+    }
+
+    buildTypes {
+        // Installs next to the release, which is signed with a different key
+        debug { applicationIdSuffix = ".debug" }
+        release { signingConfig = signingConfigs.findByName("release") }
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -36,6 +65,7 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

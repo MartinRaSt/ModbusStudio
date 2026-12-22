@@ -1,50 +1,46 @@
 # User guide
 
-This guide describes the current version. Communication with a device is not
-available from the UI yet; see [project state](../projectstate.md).
+## Connecting
 
-## Hardware connection
+1. Connect lines A and B of the converter to the bus. Labelling differs between
+   manufacturers; if nothing answers, try swapping them.
+2. Plug the converter into the tablet, with an OTG adapter if needed.
+3. On **Devices** select or add the device. Address, speed, parity and stop bits must match it.
+4. Press **Connect** and allow access to the converter.
 
-1. Connect the converter to the tablet's USB port, using an OTG adapter if needed.
-2. Connect the A and B lines of the converter to the A and B lines of the bus.
-   Labelling differs between manufacturers; if there is no response, try swapping them.
-3. The baud rate, parity and stop bits of the profile must match the device.
+**Try without a device** connects a simulated device. The top bar then shows SIMULATION.
 
-## Devices & Macros
+## Communication
 
-- **Add device**: enter a name, slave ID and baud rate. New profiles use no parity,
-  1 stop bit and word order ABCD; the UI cannot change these values yet.
-- Tap a device to select it. The selection determines which macros are listed.
-- **Save macro**: enter a name and a script. *Device only* ties the macro to the
-  selected device, *Global* makes it visible for all devices.
+**Fill in a form**: choose what to do, the start address and how many registers, bytes or
+values. Modbus transfers whole registers of 2 bytes, so 5 bytes are read as 3 registers and
+the first 5 bytes are used. Turn on "The address is from documentation" for the 40001 notation.
 
-The first start creates two example devices and three example macros. One example,
-"Write double 12.345", contains a write command. Check its slave ID and address
-before using it with real equipment.
+**Type bytes (HEX)**: type or paste the command. A missing CRC is added, a correct one is
+kept, a wrong one is reported. "Send exactly as typed" turns this off, and the answer is then
+shown without checking.
 
-## Terminal
+The bytes to be sent are always shown above **Send**. Writing asks for confirmation. A read
+without an answer is repeated as set in the device; a write is never repeated.
 
-**Queue** writes the command to the log and to the list on the screen. It does not
-send anything. **New CSV** starts a new log file.
+## Log
 
-## Logs & Mail
-
-- **Share client** opens the Android share sheet with the file attached.
-- **Direct SMTP** sends the file through the configured mail server. The connection
-  uses STARTTLS on port 587 by default.
-
-The SMTP password is stored unencrypted in the app's private storage and may be
-included in Android backups. Use an app-specific password.
-
-## Log format
-
-Logs are stored in the app's external files directory under `logs/`, as
-`modbus_yyyyMMdd_HHmmss.csv`. The separator is a semicolon.
+Each line shows the time, SENT, RECEIVED or ERROR, the bytes and their meaning. The screen
+keeps the last 2000 records. "Record the communication to a file" turns the CSV file on and off.
+Files are shared or e-mailed from **Settings**.
 
 | Column | Meaning |
 |---|---|
 | `timestamp` | Local time, `yyyy-MM-dd HH:mm:ss.SSS` |
 | `direction` | `TX`, `RX` or `ERR` |
-| `mode` | Command or function, for example `FC01` or `READ_HR/INT16` |
-| `payload` | Frame in hexadecimal, or the text of the command or error |
-| `detail` | Address, decoded value and other details |
+| `mode` | Function, for example `FC03`; `SIM` marks the simulation |
+| `payload` | Bytes in HEX |
+| `detail` | Error, slave, address, count, values |
+
+## Macros
+
+A macro is a list of commands, see [macro language](macro-language.md). Press **Run**; STOP at
+the top ends it.
+
+The SMTP password is stored unencrypted in the app's private storage, excluded from Android
+backups. Use an app password.

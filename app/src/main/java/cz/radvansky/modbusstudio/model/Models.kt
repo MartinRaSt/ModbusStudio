@@ -12,7 +12,10 @@ data class DeviceProfile(
     val parity: Int = 0,
     val stopBits: Int = 1,
     val wordOrder: WordOrder = WordOrder.ABCD,
-    val note: String = ""
+    val note: String = "",
+    val timeoutMs: Int = 1000,
+    val retries: Int = 1,
+    val ignoreEcho: Boolean = false
 )
 
 data class MacroDefinition(
@@ -31,12 +34,4 @@ data class SmtpConfig(
     val fromAddress: String = "",
     val toAddress: String = "",
     val useStartTls: Boolean = true
-)
-
-data class LogEntry(
-    val timestamp: String,
-    val direction: String,
-    val mode: String,
-    val payload: String,
-    val detail: String
 )

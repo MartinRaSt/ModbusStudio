@@ -1,6 +1,6 @@
 # Design: complete Modbus application for a tablet
 
-Status: waiting for the author's approval. Nothing below is implemented yet.
+Status: approved by the author on 2026-12-23, with the read range section added on request.
 
 ## Goal
 
@@ -40,10 +40,25 @@ connection state, the selected device, Connect or Disconnect, and STOP during a 
 
 Two ways to send a command:
 
-- **Form**: function (01-06, 0F, 10), register, count or value. The frame is built by the app.
+- **Form**: function (01-06, 0F, 10), read range or value to write. The frame is built by the app.
 - **HEX**: bytes typed or pasted, with or without spaces. If the last two bytes are a valid
   CRC, the frame is sent unchanged; otherwise the CRC is appended. A switch "send exactly
   as typed" disables this for non-standard devices.
+
+### Read range
+
+The form for a reading function, in Communication and in macros, asks for:
+
+- **Start address**, decimal or hexadecimal (`0x0FA0`), sent exactly as typed. A switch
+  "address from documentation (40001)" converts the 1-based notation: 00001 coils, 10001
+  discrete inputs, 30001 input registers, 40001 holding registers.
+- **Count and unit**. Functions 01 and 02 count bits. Functions 03 and 04 offer words
+  (registers), bytes, or values of the selected type.
+
+The app converts the unit to what Modbus sends and shows it in words, for example
+"5 bytes = 3 registers, addresses 100 to 102, first 5 bytes used". The limits are 2000 bits
+and 125 registers per request, and the range must end at address 65535 or lower. A range
+outside the limits is refused with an explanation, never shortened.
 
 The exact bytes to be sent, with the CRC marked, are shown before sending.
 

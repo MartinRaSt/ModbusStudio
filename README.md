@@ -3,23 +3,23 @@
 Android tablet application for working with Modbus RTU devices over a USB to RS485
 converter connected through USB OTG. Written in Kotlin with Jetpack Compose.
 
-> **Status: early development.** The application builds and the protocol layer is
-> unit tested, but the user interface is not connected to the USB port yet, so it
-> cannot talk to a device. See the table below.
+> **Status: in development.** Communication, the log and simple macros work with the
+> built-in simulated device. Communication over a real USB converter is implemented and
+> checked against the source of the USB library, but **not yet tested on hardware**.
 
 ## Features
 
 | Feature | Status |
 |---|---|
-| Device profiles (slave ID, baud rate, word order), stored on the tablet | Working in the UI |
-| Parity and stop bits in profiles | In the data model, not editable in the UI |
-| Global and device-specific macros | Can be saved and listed, cannot be run from the UI |
-| Modbus RTU frames for FC 01-06, 0F, 10 with CRC-16 | Implemented |
-| Value conversion (HEX, ASCII, U/INT16, U/INT32, FLOAT32, FLOAT64) | Implemented |
-| Macro interpreter with `CALC` expressions | Implemented, not connected to the UI |
-| USB serial communication, 300 to 1,000,000 bps | Implemented, not connected to the UI, not tested on hardware |
-| CSV log | Working; the terminal currently logs commands without sending them |
-| Export of the log or a screenshot by share sheet or SMTP | In the UI, not tested on a device |
+| Large text and buttons, light and dark theme, Czech and English | Done |
+| Devices: address, 300 to 1,000,000 bps, parity, stop bits, word order, timeout, retries, echo | Done |
+| Commands from a form: functions 01-06, 15, 16, start address, count in registers, bytes or values | Done |
+| Commands typed in HEX, CRC checked or added automatically | Done |
+| Communication log with sent and received bytes, recording to CSV, share and e-mail | Done, e-mail not tested |
+| Simulated device for trying the app without hardware | Done |
+| Macros: create, edit, run once | Done |
+| Macros: repetition, form, chart of values | Planned |
+| Choice of data folder, backup, bus scan | Planned |
 
 ## Requirements
 
@@ -44,7 +44,7 @@ gradlew.bat :app:installDebug          install on a connected tablet
 ```
 
 On Linux and macOS use `./gradlew`. The APK is written to
-`app/build/outputs/apk/debug/app-debug.apk`.
+`app/build/outputs/apk/debug/app-debug.apk`. For a signed release run `build_release.bat`.
 
 ## Synchronization with GitHub (Windows)
 
@@ -58,4 +58,5 @@ On Linux and macOS use `./gradlew`. The APK is written to
 - [User guide](documentation/user-guide.md): screens, connection, log format
 - [Macro language](documentation/macro-language.md): commands, types, expressions
 - [Architecture](documentation/architecture.md): layers, data flow, known limitations
+- [Release and updates](documentation/release.md): signed APK and AAB, signing key
 - [Project state](projectstate.md): what is done and what comes next

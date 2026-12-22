@@ -4,10 +4,12 @@
 build/
 local.properties
 *.iml
+release/
 *.apk
 *.aab
 *.jks
 *.keystore
+signing.properties
 .claude/
 # Personal launcher, may hold an API key
 claude_run.ps1

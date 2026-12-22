@@ -1,18 +1,13 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/mail/MailExporter.kt
 package cz.radvansky.modbusstudio.mail
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.view.View
 import androidx.core.content.FileProvider
 import cz.radvansky.modbusstudio.model.SmtpConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.Properties
 import javax.mail.*
 import javax.mail.internet.InternetAddress
@@ -21,17 +16,6 @@ import javax.mail.internet.MimeMessage
 import javax.mail.internet.MimeMultipart
 
 object MailExporter {
-
-    fun captureView(activity: Activity, outDir: File, prefix: String = "screen"): File {
-        outDir.mkdirs()
-        val root: View = activity.window.decorView.rootView
-        val bmp = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        root.draw(Canvas(bmp))
-        val file = File(outDir, "${prefix}_${System.currentTimeMillis()}.png")
-        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
-        bmp.recycle()
-        return file
-    }
 
     fun shareWithClient(context: Context, attachment: File, subject: String, body: String, to: String = "") {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", attachment)
@@ -44,7 +28,7 @@ object MailExporter {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, "Send email"))
+        context.startActivity(Intent.createChooser(intent, null))
     }
 
     suspend fun sendViaSmtp(cfg: SmtpConfig, attachment: File, subject: String, body: String): Result<Unit> =
@@ -55,8 +39,14 @@ object MailExporter {
                     put("mail.smtp.host", cfg.host)
                     put("mail.smtp.port", cfg.port.toString())
                     put("mail.smtp.auth", cfg.username.isNotBlank().toString())
-                    if (cfg.useStartTls) put("mail.smtp.starttls.enable", "true")
+                    if (cfg.useStartTls) {
+                        put("mail.smtp.starttls.enable", "true")
+                        // Without this the password could be sent unencrypted
+                        put("mail.smtp.starttls.required", "true")
+                    }
                     else put("mail.smtp.ssl.enable", "true")
+                    put("mail.smtp.ssl.checkserveridentity", "true")
+                    for (key in listOf("connectiontimeout", "timeout", "writetimeout")) put("mail.smtp.$key", "20000")
                 }
                 val session = Session.getInstance(props, object : Authenticator() {
                     override fun getPasswordAuthentication() = PasswordAuthentication(cfg.username, cfg.password)
