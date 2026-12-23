@@ -15,11 +15,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
+import cz.radvansky.modbusstudio.macro.ScriptException
+import cz.radvansky.modbusstudio.macro.formOf
+import cz.radvansky.modbusstudio.macro.number
+import cz.radvansky.modbusstudio.macro.parseScript
+import cz.radvansky.modbusstudio.macro.scriptLine
+import cz.radvansky.modbusstudio.macro.writes
 import cz.radvansky.modbusstudio.model.MacroDefinition
+import cz.radvansky.modbusstudio.protocol.CommandForm
+import cz.radvansky.modbusstudio.protocol.InputException
+import kotlin.math.roundToLong
+
+private const val MAX_REPEAT = 1_000_000
+private const val MAX_INTERVAL_S = 86_400.0
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MacrosScreen(vm: StudioViewModel) {
+fun MacrosScreen(vm: StudioViewModel, onStarted: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRun by remember { mutableStateOf<MacroDefinition?>(null) }
@@ -27,14 +39,21 @@ fun MacrosScreen(vm: StudioViewModel) {
 
     if (editing) return MacroEditor(vm, vm.macros.find { it.id == editId }) { editing = false }
 
+    fun start(m: MacroDefinition) { if (vm.runMacro(m)) onStarted() }
+
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { BigButton(stringResource(R.string.macro_add), { editId = null; editing = true }) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BigButton(stringResource(R.string.macro_add), { editId = null; editing = true }, enabled = vm.selectedDevice != null)
+                if (!vm.isConnected) Text(stringResource(R.string.error_not_connected))
+            }
+        }
         items(vm.macros.filter { it.deviceId == null || it.deviceId == vm.selectedDeviceId }, key = { it.id }) { m ->
             Section(m.name) {
-                Text(stringResource(if (m.deviceId == null) R.string.macro_global else R.string.macro_device))
+                Text(stringResource(if (m.deviceId == null) R.string.macro_global else R.string.macro_device) + ", " + repeatText(m))
                 Text(m.script, fontFamily = FontFamily.Monospace)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(stringResource(R.string.macro_run), { if (m.script.contains("WRITE", true)) confirmRun = m else vm.runMacro(m) }, enabled = vm.isConnected && !vm.busy)
+                FlowFields {
+                    BigButton(stringResource(R.string.macro_run), { if (writes(m.script)) confirmRun = m else start(m) }, enabled = vm.isConnected && !vm.busy)
                     BigOutlinedButton(stringResource(R.string.edit), { editId = m.id; editing = true }, enabled = !vm.busy)
                     BigOutlinedButton(stringResource(R.string.delete), { confirmDelete = m }, enabled = !vm.busy)
                 }
@@ -42,30 +61,96 @@ fun MacrosScreen(vm: StudioViewModel) {
         }
     }
     confirmRun?.let { m ->
-        ConfirmDialog(stringResource(R.string.confirm_write_title), stringResource(R.string.confirm_macro_text, m.name), stringResource(R.string.macro_run), { vm.runMacro(m) }, { confirmRun = null })
+        ConfirmDialog(
+            stringResource(R.string.confirm_write_title), stringResource(R.string.confirm_macro_text, m.name) + "\n\n" + m.script + "\n\n" + repeatText(m),
+            stringResource(R.string.macro_run), { start(m) }, { confirmRun = null }
+        )
     }
     confirmDelete?.let { m ->
         ConfirmDialog(stringResource(R.string.macro_delete_title), m.name, stringResource(R.string.delete), { vm.deleteMacro(m.id) }, { confirmDelete = null })
     }
 }
 
+@Composable
+private fun repeatText(m: MacroDefinition): String {
+    val seconds = number(m.intervalMs / 1000.0)
+    return when (m.repeat) {
+        1 -> stringResource(R.string.repeat_once_text)
+        0 -> stringResource(R.string.repeat_forever_text, seconds)
+        else -> stringResource(R.string.repeat_count_text, m.repeat, seconds)
+    }
+}
+
+private enum class Repeat { ONCE, COUNT, FOREVER }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MacroEditor(vm: StudioViewModel, macro: MacroDefinition?, onClose: () -> Unit) {
+    val initial = remember { macro?.let { formOf(it.script) } }
     var name by rememberSaveable { mutableStateOf(macro?.name ?: "") }
+    var formMode by rememberSaveable { mutableStateOf(macro == null || initial != null) }
+    var form by rememberSaveable(stateSaver = CommandFormSaver) { mutableStateOf(initial?.first ?: CommandForm()) }
+    var calc by rememberSaveable { mutableStateOf(initial?.second ?: "") }
     var script by rememberSaveable { mutableStateOf(macro?.script ?: "") }
+    var tooComplex by rememberSaveable { mutableStateOf(false) }
     var deviceOnly by rememberSaveable { mutableStateOf(macro == null || macro.deviceId != null) }
+    var repeat by rememberSaveable { mutableStateOf(when (macro?.repeat ?: 1) { 1 -> Repeat.ONCE; 0 -> Repeat.FOREVER; else -> Repeat.COUNT }) }
+    var count by rememberSaveable { mutableStateOf((macro?.repeat?.takeIf { it > 1 } ?: 10).toString()) }
+    var seconds by rememberSaveable { mutableStateOf(number((macro?.intervalMs ?: 1000) / 1000.0)) }
     BackHandler(onBack = onClose)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+
+    val result: Result<String> = try {
+        Result.success(if (formMode) scriptLine(form, calc) else script.also { parseScript(it) })
+    } catch (e: InputException) {
+        Result.failure(e)
+    } catch (e: ScriptException) {
+        Result.failure(e)
+    }
+    val times = when (repeat) { Repeat.ONCE -> 1; Repeat.FOREVER -> 0; Repeat.COUNT -> count.trim().toIntOrNull()?.takeIf { it in 2..MAX_REPEAT } }
+    val interval = seconds.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..MAX_INTERVAL_S }?.let { (it * 1000).roundToLong() }
+
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         Section(stringResource(if (macro == null) R.string.macro_add else R.string.macro_edit)) {
-            BigField(stringResource(R.string.macro_name), name, { name = it })
-            BigField(stringResource(R.string.macro_script), script, { script = it }, singleLine = false)
-            Text(stringResource(R.string.macro_help))
-            BigSwitch(stringResource(R.string.macro_device_only, vm.selectedDevice?.name ?: ""), deviceOnly, { deviceOnly = it })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigButton(stringResource(R.string.save), { vm.saveMacro(macro?.id, name.trim(), deviceOnly, script, 1, 1000); onClose() }, enabled = name.isNotBlank() && script.isNotBlank())
-                BigOutlinedButton(stringResource(R.string.cancel), onClose)
+            BigField(stringResource(R.string.macro_name), name, { name = it }, error = if (name.isBlank()) stringResource(R.string.macro_name_missing) else null)
+            Choice(
+                stringResource(R.string.command_mode), listOf(true to stringResource(R.string.mode_form), false to stringResource(R.string.macro_mode_text)), formMode, { toForm ->
+                    if (!toForm) {
+                        result.getOrNull()?.let { script = it }
+                        formMode = false
+                    } else if (script.isBlank()) formMode = true
+                    else formOf(script).let { parsed ->
+                        tooComplex = parsed == null
+                        if (parsed != null) { form = parsed.first; calc = parsed.second; formMode = true }
+                    }
+                }
+            )
+            if (formMode) {
+                CommandFields(form) { form = it }
+                if (form.isRead && !form.isBits) BigField(stringResource(R.string.macro_calc), calc, { calc = it })
+            } else {
+                if (tooComplex) Text(stringResource(R.string.macro_too_complex))
+                BigField(stringResource(R.string.macro_script), script, { script = it; tooComplex = false }, singleLine = false)
+                Text(stringResource(R.string.macro_help))
             }
+            result.fold({ if (formMode) Text(it, fontFamily = FontFamily.Monospace) }, { e ->
+                val text = if (e is ScriptException) stringResource(R.string.script_error, e.line, stringResource(inputErrorText(e.error))) else stringResource(inputErrorText((e as InputException).error))
+                Text(text, color = MaterialTheme.colorScheme.error)
+            })
+        }
+        Section(stringResource(R.string.repeat_title)) {
+            Choice(
+                stringResource(R.string.repeat_label),
+                listOf(Repeat.ONCE to stringResource(R.string.repeat_once), Repeat.COUNT to stringResource(R.string.repeat_count), Repeat.FOREVER to stringResource(R.string.repeat_forever)), repeat, { repeat = it }
+            )
+            FlowFields {
+                if (repeat == Repeat.COUNT) BigField(stringResource(R.string.repeat_times), count, { count = it }, Modifier.width(260.dp), numeric = true, error = if (times == null) stringResource(R.string.repeat_times_error) else null)
+                if (repeat != Repeat.ONCE) BigField(stringResource(R.string.repeat_interval), seconds, { seconds = it }, Modifier.width(260.dp), error = if (interval == null) stringResource(R.string.repeat_interval_error) else null)
+            }
+            BigSwitch(stringResource(R.string.macro_device_only, vm.selectedDevice?.name ?: ""), deviceOnly, { deviceOnly = it })
+        }
+        FlowFields {
+            BigButton(stringResource(R.string.save), { vm.saveMacro(macro?.id, name.trim(), deviceOnly, result.getOrThrow(), times!!, interval!!); onClose() }, enabled = name.isNotBlank() && result.isSuccess && times != null && interval != null)
+            BigOutlinedButton(stringResource(R.string.cancel), onClose)
         }
     }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- File: ModbusStudio/app/src/main/res/xml/file_paths.xml -->
 <paths>
-    <external-files-path name="logs" path="logs/" />
-    <external-files-path name="values" path="values/" />
+    <!-- logs and values, also numbered: see writableDir -->
+    <external-files-path name="recordings" path="." />
     <cache-path name="shots" path="shots/" />
 </paths>

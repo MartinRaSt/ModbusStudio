@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
 
 private enum class Screen(@param:StringRes val title: Int) {
-    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), COMMUNICATION(R.string.nav_communication), SETTINGS(R.string.nav_settings)
+    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), VALUES(R.string.nav_values), COMMUNICATION(R.string.nav_communication), SETTINGS(R.string.nav_settings)
 }
 
 @Composable
@@ -46,7 +46,8 @@ fun StudioScreen(vm: StudioViewModel) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 saved.SaveableStateProvider(screen.name) { when (screen) {
                     Screen.DEVICES -> DevicesScreen(vm)
-                    Screen.MACROS -> MacrosScreen(vm)
+                    Screen.MACROS -> MacrosScreen(vm) { screen = Screen.VALUES }
+                    Screen.VALUES -> ValuesScreen(vm)
                     Screen.COMMUNICATION -> CommunicationScreen(vm)
                     Screen.SETTINGS -> SettingsScreen(vm)
                 } }

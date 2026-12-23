@@ -1,0 +1,69 @@
+// File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/storage/Backup.kt
+package cz.radvansky.modbusstudio.storage
+
+import androidx.annotation.StringRes
+import cz.radvansky.modbusstudio.R
+import cz.radvansky.modbusstudio.model.DeviceProfile
+import cz.radvansky.modbusstudio.model.MacroDefinition
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
+private const val FORMAT = 1
+private const val MAX_BYTES = 5 * 1024 * 1024
+
+class Backup(val devices: List<DeviceProfile>, val macros: List<MacroDefinition>)
+
+/** [text] explains the problem to the user and may show [item]. */
+class BackupException(@param:StringRes val text: Int, val item: String = "") : Exception(item)
+
+/** The mail settings are left out on purpose: a backup must never contain the password. */
+fun backupText(backup: Backup): String {
+    // A backup that could not be restored would be found out too late
+    invalidItem(backup)?.let { throw BackupException(R.string.settings_backup_invalid, it) }
+    return JSONObject().put("format", FORMAT)
+        .put("devices", devicesToJson(backup.devices)).put("macros", macrosToJson(backup.macros)).toString(2)
+}
+
+fun parseBackup(text: String): Backup {
+    val backup = try {
+        val o = JSONObject(text)
+        if (o.getInt("format") != FORMAT) throw BackupException(R.string.settings_restore_format)
+        Backup(devicesFromJson(o.getJSONArray("devices"), strict = true), macrosFromJson(o.getJSONArray("macros"), strict = true))
+    } catch (_: JSONException) {
+        throw BackupException(R.string.settings_restore_damaged)
+    } catch (_: IllegalArgumentException) {
+        throw BackupException(R.string.settings_restore_damaged)
+    } catch (_: StackOverflowError) {
+        // The parser is recursive and the file may be anything
+        throw BackupException(R.string.settings_restore_damaged)
+    }
+    invalidItem(backup)?.let { throw BackupException(R.string.settings_restore_invalid, it) }
+    return backup
+}
+
+/** The name of the first device or macro with a value out of range, a repeated id or an unknown device; null when all is right. */
+fun invalidItem(backup: Backup): String? {
+    val deviceIds = HashSet<String>()
+    val macroIds = HashSet<String>()
+    return backup.devices.find { d ->
+        d.id.isBlank() || !deviceIds.add(d.id) || d.slaveId !in 1..247 || d.baudRate !in 300..1_000_000 || d.parity !in 0..2 ||
+            d.stopBits !in 1..2 || d.timeoutMs !in 50..60_000 || d.retries !in 0..10
+    }?.name ?: backup.macros.find { m ->
+        m.id.isBlank() || !macroIds.add(m.id) || m.repeat !in 0..1_000_000 || m.intervalMs !in 0..86_400_000 ||
+            (m.deviceId != null && m.deviceId !in deviceIds)
+    }?.name
+}
+
+/** Stops at the size limit, whatever the size reported by the source. */
+fun readBackup(input: InputStream): String {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) return out.toByteArray().decodeToString()
+        out.write(buffer, 0, n)
+        if (out.size() > MAX_BYTES) throw BackupException(R.string.settings_restore_too_big)
+    }
+}

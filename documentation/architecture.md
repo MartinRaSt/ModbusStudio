@@ -3,9 +3,9 @@
 Single-module Android application, package `cz.radvansky.modbusstudio`.
 
 ```
-StudioScreen (Devices, Macros, Communication, Settings) -> StudioViewModel
+StudioScreen (Devices, Macros, Values, Communication, Settings) -> StudioViewModel
 StudioViewModel -> ModbusSession -> ModbusTransport: UsbTransport or SimulatedTransport
-                -> ExtendedMacroRunner -> ModbusSession
+                -> MacroRunner -> ModbusSession
                 -> StudioRepository, SettingsStore, MailExporter
 ```
 
@@ -18,12 +18,19 @@ StudioViewModel -> ModbusSession -> ModbusTransport: UsbTransport or SimulatedTr
   library lose bytes. An answer ends when its length and CRC match, or after silence.
   Timing rules are in `SerialTiming.kt`.
 - `UsbConnector` finds the converter and asks for permission.
+- `UsbTransport` also waits for the late answer of an unanswered request before it asks the same
+  slave for something else. `UsbTransportTest` runs it over a fake port.
+- `MacroScript.kt` parses the whole script before anything is sent. `MacroRunner` runs the cycles,
+  `ValueRun` holds the samples for the Values screen; the CSV file gets every cycle.
 - `StudioRepository` stores JSON files atomically; new fields need a default in the load function.
+  `Backup.kt` checks a backup completely before it replaces anything.
+- Macros stop when the app goes to the background (`MainActivity.onStop`), because Android may
+  freeze it and continue much later.
 
 ## Known limitations
 
 - An answer that arrives after the timeout, during a retry, can be taken for the answer to the
   retry. Modbus RTU has no request number.
-- Macro lines name the slave ID; only the serial settings come from the selected device.
-- Macros do not support functions 02, 05 and 15, and `FLOAT64` ignores the word order.
-- The SMTP password is stored unencrypted.
+- Macros do not run in the background.
+- The screen keeps at most 5000 cycles, fewer with many values per cycle; the chart draws 8 lines.
+- The SMTP password is encrypted with a key of the tablet, so it cannot be moved to another one.

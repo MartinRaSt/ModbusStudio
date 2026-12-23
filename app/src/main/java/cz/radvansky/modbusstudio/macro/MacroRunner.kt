@@ -10,6 +10,9 @@ import cz.radvansky.modbusstudio.protocol.ValueConverter
 import cz.radvansky.modbusstudio.protocol.bits
 import cz.radvansky.modbusstudio.session.ModbusSession
 import kotlinx.coroutines.delay
+import java.math.BigDecimal
+import java.math.MathContext
+import kotlin.math.abs
 
 /** Result of one command. [values] has one item per series name; null is a value that was not read. */
 class CommandResult(val command: ModbusCommand, val values: List<Double?>, val text: String, val error: Exception?)
@@ -80,10 +83,12 @@ class MacroRunner(private val session: ModbusSession, private val clock: () -> L
 /** \$last was used, but no value has been read. */
 class NoValueException : Exception("No value has been read")
 
-/** Whole numbers without ".0", so they can be written to integer registers. */
+/** Whole numbers without ".0", so they can be written to integer registers; very large and small ones with an exponent. */
 fun number(value: Double): String {
-    val whole = value.toLong()
-    return if (whole.toDouble() == value) whole.toString() else java.math.BigDecimal(value).round(java.math.MathContext(9)).stripTrailingZeros().toPlainString()
+    val size = abs(value)
+    if (value == 0.0) return "0"
+    if (size >= 1e15 || size < 1e-6) return value.toString()
+    return BigDecimal(value).round(MathContext(15)).stripTrailingZeros().toPlainString()
 }
 
 /** Series names of a script, unique even when an address is read twice. */

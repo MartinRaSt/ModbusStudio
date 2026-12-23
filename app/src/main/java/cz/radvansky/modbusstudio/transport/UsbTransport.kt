@@ -1,7 +1,6 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/transport/UsbTransport.kt
 package cz.radvansky.modbusstudio.transport
 
-import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.util.Log
 import com.hoho.android.usbserial.driver.UsbSerialDriver
@@ -9,9 +8,11 @@ import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.util.SerialInputOutputManager
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.protocol.FrameAssembler
+import cz.radvansky.modbusstudio.protocol.MAX_FRAME
 import cz.radvansky.modbusstudio.protocol.ModbusError
 import cz.radvansky.modbusstudio.protocol.ModbusException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -22,14 +23,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * A background reader collects all data: short read timeouts of the USB library can lose bytes.
  */
-class UsbTransport private constructor(
+class UsbTransport internal constructor(
     private val port: UsbSerialPort,
-    private val connection: UsbDeviceConnection,
+    private val isAlive: () -> Boolean,
     private val onLost: () -> Unit
 ) : ModbusTransport {
     override val isSimulated = false
-    private val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    private val incoming = Channel<ByteArray>(1024, BufferOverflow.DROP_OLDEST)
     private var active: List<Int>? = null
+    private var lastTx: ByteArray? = null
+    private var unanswered = 0
 
     // The library is not safe against close() during a write or a control transfer
     private val portLock = Any()
@@ -49,12 +52,16 @@ class UsbTransport private constructor(
     })
 
     override suspend fun transceive(tx: ByteArray, device: DeviceProfile, exact: Boolean): ByteArray = withContext(Dispatchers.IO) {
+        dropLateAnswers(tx, device)
         awaitQuietLine(device)
         val deadline = synchronized(portLock) {
             if (ended.get()) throw ModbusException(ModbusError.DISCONNECTED)
             configure(device)
             // Counted from before the write, which may last until the request has left the line
             val start = System.nanoTime()
+            lastTx = tx
+            // Nobody answers a broadcast
+            if (tx[0].toInt() != 0) unanswered++
             try {
                 port.write(tx, writeTimeoutMs(tx.size, device.baudRate))
             } catch (e: IOException) {
@@ -67,14 +74,32 @@ class UsbTransport private constructor(
         // Stays in force after a cancellation: the late answer must not be taken for the next one
         nextRequestNs = deadline
         val answer = FrameAssembler(tx, device.ignoreEcho, exact)
-        while (!answer.isComplete) {
+        // A disturbed line may never be quiet, so the length is limited
+        while (!answer.isComplete && answer.size <= tx.size + 2 * MAX_FRAME) {
             val waiting = answer.result().isEmpty()
             val wait = if (waiting) msUntil(deadline) else silenceMs(device.baudRate)
             if (wait <= 0) break
             answer.add(withTimeoutOrNull(wait) { incoming.receive() } ?: break)
         }
+        if (answer.result().isNotEmpty() && unanswered > 0) unanswered--
         nextRequestNs = System.nanoTime() + frameGapMs(device.baudRate) * NS_PER_MS
         answer.result()
+    }
+
+    /**
+     * Modbus RTU answers do not say which address they belong to. After an unanswered request the late answer
+     * must arrive, or have enough time to, before the same slave is asked for something else.
+     */
+    private suspend fun dropLateAnswers(tx: ByteArray, device: DeviceProfile) {
+        val previous = lastTx ?: return
+        if (previous.contentEquals(tx)) return
+        if (previous[0] == tx[0]) while (unanswered > 0) {
+            withTimeoutOrNull(2L * device.timeoutMs) { incoming.receive() } ?: break
+            var chunks = MAX_FRAME
+            while (chunks-- > 0 && withTimeoutOrNull(silenceMs(device.baudRate)) { incoming.receive() } != null) { /* rest of it */ }
+            unanswered--
+        }
+        unanswered = 0
     }
 
     /** Waits for the end of the previous exchange and drops leftovers of an earlier answer. */
@@ -122,9 +147,6 @@ class UsbTransport private constructor(
         "The converter does not support ${d.baudRate} baud, parity ${d.parity}, stop bits ${d.stopBits}: ${cause.message}", cause
     )
 
-    /** The standard GET_STATUS request, the library tests the connection the same way. */
-    private fun isAlive() = connection.controlTransfer(0x80, 0, 0, 0, ByteArray(2), 2, 200) >= 0
-
     /** Same line state as a serial port opened on a PC; CDC devices often stay silent without DTR. */
     private fun raiseControlLines() {
         try {
@@ -137,6 +159,8 @@ class UsbTransport private constructor(
             Log.w(TAG, "Control lines not set", e)
         }
     }
+
+    internal fun start() = reader.start()
 
     private fun lost() {
         if (!ended.compareAndSet(false, true)) return
@@ -164,11 +188,12 @@ class UsbTransport private constructor(
                 val connection = manager.openDevice(driver.device) ?: throw IOException("Cannot open USB device")
                 val port = driver.ports.first()
                 port.open(connection) // closes the connection when it fails
-                val transport = UsbTransport(port, connection, onLost)
+                // The standard GET_STATUS request, the library tests the connection the same way
+                val transport = UsbTransport(port, { connection.controlTransfer(0x80, 0, 0, 0, ByteArray(2), 2, 200) >= 0 }, onLost)
                 try {
                     transport.raiseControlLines()
                     transport.configure(device)
-                    transport.reader.start()
+                    transport.start()
                 } catch (e: Exception) {
                     transport.close()
                     throw e

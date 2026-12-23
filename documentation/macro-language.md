@@ -1,52 +1,61 @@
 # Macro language
 
-A macro is a text script with one command per line. Empty lines and lines starting
-with `#` are skipped. Command names are not case sensitive. All numbers are decimal,
-and addresses are sent exactly as written, starting from 0 (no 40001 style offset).
+A macro is a text with one command per line. Empty lines and lines starting with `#` are
+skipped. Upper and lower case do not matter. The form in the app writes these lines for you.
 
-The slave ID is part of each command. Speed, parity and word order come from the selected device.
+The whole script is checked before the run, so a mistake stops the macro before anything is
+sent. `id` is a slave ID from 1 to 247, or `@` for the address of the selected device.
+Addresses are sent as written, from 0, decimal or hexadecimal (`0x0FA0`).
 
 ## Commands
 
 | Command | Function | Meaning |
 |---|---|---|
-| `DELAY ms` | | Wait for the given time |
-| `READ_COIL id address count` | FC 01 | Read coils and print their states |
-| `READ_HR id address count [type] [CALC expression]` | FC 03 | Read holding registers |
-| `READ_IR id address count [type] [CALC expression]` | FC 04 | Read input registers |
-| `WRITE_REG_VAL id address type value` | FC 06 or 10 | Write a value; FC 06 for one register, FC 10 for more |
+| `READ_COIL id address count` | 01 | Read coils |
+| `READ_DI id address count` | 02 | Read discrete inputs |
+| `READ_HR id address registers [type] [BYTES n] [CALC expression]` | 03 | Read holding registers |
+| `READ_IR id address registers [type] [BYTES n] [CALC expression]` | 04 | Read input registers |
+| `WRITE_COIL id address ON\|OFF` | 05 | Write one coil |
+| `WRITE_COILS id address 1 0 1` | 15 | Write several coils |
+| `WRITE_REG_VAL id address type value` | 06 or 16 | Write a value; 06 for one 16-bit number, otherwise 16 |
+| `WRITE_REGS id address type value ...` | 16 | Write one or more values, always with function 16 |
+| `DELAY ms` | | Wait, at most 86400000 ms |
 
-If a line fails, the error is logged and the script continues with the next line.
-Unknown commands and types are errors. A lost connection ends the macro.
+`BYTES n` uses only the first n bytes of the answer. `READ_HR @ 100 3 HEX BYTES 5` reads 3
+registers (6 bytes) and shows 5 bytes.
 
 ## Types
 
-| Type | Registers | Note |
-|---|---|---|
-| `UINT16`, `INT16` | 1 | `UINT16` is the default for reading |
-| `UINT32`, `INT32`, `FLOAT32` | 2 | Use the word order of the device |
-| `FLOAT64` | 4 | Always big endian, the word order is ignored |
-| `ASCII` | any | When writing, the value cannot contain spaces |
-| `HEX` | any | Reading only |
+| Type | Registers per value |
+|---|---|
+| `UINT16` (default), `INT16` | 1 |
+| `UINT32`, `INT32`, `FLOAT32` | 2 |
+| `FLOAT64` | 4 |
+| `ASCII`, `HEX` | text, not shown in the chart |
 
-A numeric read returns one value, even if more registers were requested.
+A read of more registers returns all whole values, each as its own line in the chart. Values
+longer than one register use the word order of the device: `ABCD` (big endian), `CDAB`
+(registers reversed), `BADC` (bytes swapped), `DCBA` (all bytes reversed).
 
-Word orders for 32-bit values: `ABCD` (big endian), `CDAB` (swapped words),
-`BADC` (swapped bytes), `DCBA` (little endian).
+## Calculation and the last value
 
-## Expressions and variables
+`CALC` calculates with the value read, `x`, using `+ - * /`, parentheses and decimal numbers.
 
-`CALC` applies an expression to the value read, which is available as `x`. It
-supports `+ - * /`, parentheses and decimal numbers.
+`$last` in a write is the last number read in the same cycle, after the calculation. When that
+read failed, nothing is written and the line reports an error.
 
-The last numeric result is stored in the variable `last` and can be written with
-`$last`. Using a variable that was never set is an error.
+## Repetition
+
+The number of repetitions (or until STOP) and the interval are set in the macro, not in the
+script. The interval is measured from start to start. When a cycle takes longer, the next one
+starts immediately; cycles never overlap. A failed command does not end the run, a lost
+connection does.
 
 ## Example
 
 ```
-# Signed temperature in hundredths of a degree
-READ_HR 5 100 1 INT16 CALC x / 100
+# Signed temperature in hundredths of a degree, copied to register 300
+READ_HR @ 100 1 INT16 CALC x / 100
 DELAY 200
-WRITE_REG_VAL 5 300 FLOAT32 $last
+WRITE_REG_VAL @ 300 FLOAT32 $last
 ```

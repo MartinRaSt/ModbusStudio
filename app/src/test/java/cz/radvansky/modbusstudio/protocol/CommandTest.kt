@@ -74,6 +74,8 @@ class CommandTest {
         expect(InputError.BAD_VALUE) { CommandForm(6, "10", type = ValueType.FLOAT32, value = "1").hex() }
         expect(InputError.BAD_VALUE) { CommandForm(16, "10", type = ValueType.UINT32, value = "-1").hex() }
         expect(InputError.BAD_VALUE) { CommandForm(6, "10", value = "").hex() }
+        assertEquals("01 10 00 01 00 01 02 12 34", CommandForm(16, "1", type = ValueType.HEX, value = "12 34").hex())
+        expect(InputError.BAD_COUNT) { CommandForm(count = "1", type = ValueType.FLOAT32).range() }
     }
 
     @Test

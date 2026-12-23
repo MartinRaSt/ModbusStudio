@@ -34,10 +34,11 @@ object ValueConverter {
             splitWords(applyWordOrder(b, order))
         }
         ValueType.FLOAT64 -> {
-            val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(decimal(rawText)).array()
+            val b = ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(decimal(rawText).also { require(it.isFinite()) { "Value out of range" } }).array()
             splitWords(applyWordOrder(b, order))
         }
         ValueType.ASCII -> {
+            require(rawText.all { it.code < 128 }) { "Not an ASCII text" }
             val bytes = rawText.toByteArray(Charsets.US_ASCII)
             val padded = if (bytes.size % 2 == 0) bytes else bytes + 0x00
             (0 until padded.size step 2).map { readU16(padded, it) }

@@ -85,10 +85,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<UiText?>(null)
     var lastResult by mutableStateOf<String?>(null)
         private set
+    var macroRunning by mutableStateOf(false)
+        private set
     var run by mutableStateOf<ValueRun?>(null)
         private set
     var valuesFile by mutableStateOf<File?>(null)
         private set
+
+    /** The address being tried, null when no scan is running. */
+    var scanAddress by mutableStateOf<Int?>(null)
+        private set
+    val scanFound = mutableStateListOf<Int>()
 
     /** Newest first. */
     val lines = mutableStateListOf<CommLine>()
@@ -135,12 +142,46 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private fun onLinkLost() {
         viewModelScope.launch {
             disconnect()
+            // The ending job would replace the message
+            job?.join()
             showError(R.string.error_link_lost)
         }
     }
 
     fun stop() {
         job?.cancel()
+    }
+
+    /** Any valid answer means the device is there, also a refusal of the command. */
+    private suspend fun answers(address: Int, device: DeviceProfile): Boolean = try {
+        session.exchange(ModbusCodec.buildFc03Holding(address, 0, 1), device)
+        true
+    } catch (e: ModbusException) {
+        if (e.error == ModbusError.DISCONNECTED || e.error == ModbusError.UNSUPPORTED_SETTINGS) throw e
+        e.error == ModbusError.EXCEPTION
+    }
+
+    fun testDevice() = runJob { device ->
+        try {
+            session.exchange(ModbusCodec.buildFc03Holding(device.slaveId, 0, 1), device)
+        } catch (e: ModbusException) {
+            if (e.error != ModbusError.EXCEPTION) throw e
+        }
+        message = UiText(R.string.test_ok, device.name)
+    }
+
+    /** Tries all addresses with the serial settings of the selected device. */
+    fun scan() = runJob { device ->
+        scanFound.clear()
+        try {
+            for (address in 1..247) {
+                scanAddress = address
+                if (answers(address, device.copy(timeoutMs = SCAN_TIMEOUT_MS, retries = 0))) scanFound += address
+            }
+            message = UiText(R.string.scan_done, scanFound.size)
+        } finally {
+            scanAddress = null
+        }
     }
 
     fun send(frame: ByteArray, exact: Boolean, format: ReadFormat?) = runJob { device ->
@@ -158,18 +199,19 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (format.bitCount != null) bits(payload).take(format.bitCount).joinToString("  ")
         else ValueConverter.decodeAll(payload.copyOf(format.usedBytes), format.type, device.wordOrder).joinToString("   ")
 
-    /** Results are in [run], written also to [valuesFile] when the script reads numbers. */
-    fun runMacro(macro: MacroDefinition) {
+    /** Results are in [run], written also to [valuesFile] when the script reads numbers. Returns whether it started. */
+    fun runMacro(macro: MacroDefinition): Boolean {
         val commands = try {
             parseScript(macro.script)
         } catch (e: ScriptException) {
             message = UiText(R.string.script_error, e.line, getApplication<Application>().getString(inputErrorText(e.error)), isError = true)
-            return
+            return false
         }
-        runJob { device ->
+        return runJob { device ->
             var state = ValueRun(macro.id, macro.name, connection == Connection.SIMULATED, seriesNames(commands), macro.repeat)
             run = state
             valuesFile = null
+            macroRunning = true
             withContext(Dispatchers.Default) {
                 val file = if (state.series.isEmpty()) null else withContext(Dispatchers.IO) { repo.startValues(state) }
                 withContext(Dispatchers.Main) { valuesFile = file }
@@ -190,10 +232,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         else -> e.message ?: e.javaClass.simpleName
     }
 
-    private fun runJob(block: suspend (DeviceProfile) -> Unit) {
-        val device = selectedDevice ?: return showError(R.string.error_no_device)
-        if (!isConnected) return showError(R.string.error_not_connected)
-        if (busy) return
+    private fun runJob(block: suspend (DeviceProfile) -> Unit): Boolean {
+        val device = selectedDevice
+        if (device == null || !isConnected) {
+            showError(if (device == null) R.string.error_no_device else R.string.error_not_connected)
+            return false
+        }
+        if (busy) return false
         busy = true
         message = null
         job = viewModelScope.launch {
@@ -208,8 +253,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
                 message = UiText(R.string.error_general, e.message ?: e.javaClass.simpleName, isError = true)
             } finally {
                 busy = false
+                macroRunning = false
             }
         }
+        return true
     }
 
     fun errorText(e: ModbusException): String = getApplication<Application>().let { app ->
@@ -314,6 +361,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val MAX_LINES = 2000
+        const val SCAN_TIMEOUT_MS = 300
     }
 }
 

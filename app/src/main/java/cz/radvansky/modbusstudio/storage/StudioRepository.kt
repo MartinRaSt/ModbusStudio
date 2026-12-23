@@ -3,6 +3,7 @@ package cz.radvansky.modbusstudio.storage
 
 import android.content.Context
 import android.util.AtomicFile
+import android.util.Log
 import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.macro.Sample
 import cz.radvansky.modbusstudio.macro.ValueRun
@@ -12,6 +13,7 @@ import cz.radvansky.modbusstudio.session.CommEvent
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,8 +23,8 @@ class StudioRepository(private val context: Context) {
     private val devicesFile = File(context.filesDir, "devices.json")
     private val macrosFile = File(context.filesDir, "macros.json")
     private val smtpFile = File(context.filesDir, "smtp.json")
-    val logsDir = File(context.getExternalFilesDir(null), "logs").apply { mkdirs() }
-    val valuesDir = File(context.getExternalFilesDir(null), "values").apply { mkdirs() }
+    val logsDir = writableDir(context.getExternalFilesDir(null), "logs")
+    val valuesDir = writableDir(context.getExternalFilesDir(null), "values")
     val shotsDir = File(context.cacheDir, "shots").apply { mkdirs() }
 
     private var activeLogFile: File? = null
@@ -36,37 +38,10 @@ class StudioRepository(private val context: Context) {
             saveDevices(defaults)
             return defaults
         }
-        val arr = JSONArray(AtomicFile(devicesFile).readFully().decodeToString())
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            DeviceProfile(
-                id = o.getString("id"),
-                slaveId = o.optInt("slaveId", 1),
-                name = o.getString("name"),
-                baudRate = o.optInt("baudRate", 9600),
-                parity = o.optInt("parity", 0),
-                stopBits = o.optInt("stopBits", 1),
-                wordOrder = WordOrder.valueOf(o.optString("wordOrder", "ABCD")),
-                note = o.optString("note", ""),
-                timeoutMs = o.optInt("timeoutMs", 1000),
-                retries = o.optInt("retries", 1),
-                ignoreEcho = o.optBoolean("ignoreEcho", false)
-            )
-        }
+        return devicesFromJson(JSONArray(AtomicFile(devicesFile).readFully().decodeToString()))
     }
 
-    fun saveDevices(items: List<DeviceProfile>) {
-        val arr = JSONArray()
-        items.forEach { d ->
-            arr.put(JSONObject().apply {
-                put("id", d.id); put("slaveId", d.slaveId); put("name", d.name)
-                put("baudRate", d.baudRate); put("parity", d.parity); put("stopBits", d.stopBits)
-                put("wordOrder", d.wordOrder.name); put("note", d.note)
-                put("timeoutMs", d.timeoutMs); put("retries", d.retries); put("ignoreEcho", d.ignoreEcho)
-            })
-        }
-        devicesFile.replaceText(arr.toString(2))
-    }
+    fun saveDevices(items: List<DeviceProfile>) = replaceTexts(devicesFile to devicesToJson(items).toString(2))
 
     fun loadMacros(): List<MacroDefinition> {
         if (!macrosFile.exists()) {
@@ -77,52 +52,62 @@ class StudioRepository(private val context: Context) {
             saveMacros(defaults)
             return defaults
         }
-        val arr = JSONArray(AtomicFile(macrosFile).readFully().decodeToString())
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            MacroDefinition(
-                id = o.getString("id"),
-                name = o.getString("name"),
-                deviceId = if (o.isNull("deviceId")) null else o.getString("deviceId"),
-                script = o.getString("script"),
-                repeat = o.optInt("repeat", 1),
-                intervalMs = o.optLong("intervalMs", 1000)
-            )
-        }
+        return macrosFromJson(JSONArray(AtomicFile(macrosFile).readFully().decodeToString()))
     }
 
-    fun saveMacros(items: List<MacroDefinition>) {
-        val arr = JSONArray()
-        items.forEach { m ->
-            arr.put(JSONObject().apply {
-                put("id", m.id); put("name", m.name)
-                put("deviceId", m.deviceId ?: JSONObject.NULL)
-                put("script", m.script); put("repeat", m.repeat); put("intervalMs", m.intervalMs)
-            })
-        }
-        macrosFile.replaceText(arr.toString(2))
-    }
+    fun saveMacros(items: List<MacroDefinition>) = replaceTexts(macrosFile to macrosToJson(items).toString(2))
+
+    /** Replaces both files, or none of them when the write fails. */
+    fun restore(backup: Backup) =
+        replaceTexts(devicesFile to devicesToJson(backup.devices).toString(2), macrosFile to macrosToJson(backup.macros).toString(2))
+
+    /** True when the saved password could not be read and the user has to enter it again. */
+    var smtpPasswordLost = false
+        private set
 
     fun loadSmtp(): SmtpConfig {
         if (!smtpFile.exists()) return SmtpConfig()
         val o = JSONObject(AtomicFile(smtpFile).readFully().decodeToString())
-        return SmtpConfig(
+        val encrypted = o.optString("passwordEncrypted", "")
+        val cfg = SmtpConfig(
             host = o.optString("host", ""),
             port = o.optInt("port", 587),
             username = o.optString("username", ""),
-            password = o.optString("password", ""),
+            password = if (encrypted.isEmpty()) o.optString("password", "") else decryptPassword(encrypted),
             fromAddress = o.optString("fromAddress", ""),
             toAddress = o.optString("toAddress", ""),
             useStartTls = o.optBoolean("useStartTls", true)
         )
+        // Older versions stored the password as plain text
+        if (o.has("password")) try {
+            saveSmtp(cfg)
+        } catch (e: IOException) {
+            Log.w("StudioRepository", "The password was not encrypted, the next start tries it again", e)
+        }
+        return cfg
+    }
+
+    private fun decryptPassword(encrypted: String): String = try {
+        PasswordCipher.decrypt(encrypted)
+    } catch (e: Exception) {
+        // Android Keystore fails with many kinds of exceptions, none of them may stop the app
+        Log.w("StudioRepository", "The password cannot be decrypted", e)
+        smtpPasswordLost = true
+        ""
     }
 
     fun saveSmtp(cfg: SmtpConfig) {
-        smtpFile.replaceText(JSONObject().apply {
+        val encrypted = try {
+            if (cfg.password.isEmpty()) "" else PasswordCipher.encrypt(cfg.password)
+        } catch (e: Exception) {
+            throw IOException("The password cannot be encrypted", e)
+        }
+        replaceTexts(smtpFile to JSONObject().apply {
             put("host", cfg.host); put("port", cfg.port); put("username", cfg.username)
-            put("password", cfg.password); put("fromAddress", cfg.fromAddress)
+            put("passwordEncrypted", encrypted); put("fromAddress", cfg.fromAddress)
             put("toAddress", cfg.toAddress); put("useStartTls", cfg.useStartTls)
         }.toString(2))
+        smtpPasswordLost = false
     }
 
     @Synchronized
@@ -152,20 +137,33 @@ class StudioRepository(private val context: Context) {
     /** After a restart continues in the newest log. */
     @Synchronized
     fun currentLogFile(): File = activeLogFile?.takeIf { it.exists() }
-        ?: logsDir.listFiles { f -> f.extension == "csv" }?.maxByOrNull { it.lastModified() }?.also { activeLogFile = it }
+        ?: csvFiles(logsDir).maxByOrNull { it.lastModified() }?.also { activeLogFile = it }
         ?: startNewLog()
 
-    /** An interrupted write keeps the old content. */
-    private fun File.replaceText(text: String) {
-        val atomic = AtomicFile(this)
-        val out = atomic.startWrite()
+    fun csvFiles(dir: File): List<File> = dir.listFiles { f -> f.extension == "csv" }?.sortedBy { it.name } ?: emptyList()
+
+    /** Files that can be deleted now, see [oldRecordings]. */
+    @Synchronized
+    fun oldRecordings(shownValues: File?, busy: Boolean): List<File> =
+        oldRecordings(csvFiles(logsDir), csvFiles(valuesDir), activeLogFile?.takeIf { it.exists() }, shownValues, busy)
+
+    /** An interrupted write keeps the old content of all files. */
+    private fun replaceTexts(vararg texts: Pair<File, String>) {
+        val started = mutableListOf<Pair<AtomicFile, FileOutputStream>>()
         try {
-            out.write(text.toByteArray())
-            atomic.finishWrite(out)
+            for ((file, text) in texts) {
+                val atomic = AtomicFile(file)
+                val out = atomic.startWrite()
+                started += atomic to out
+                out.write(text.toByteArray())
+                // finishWrite() only logs a failed sync
+                out.fd.sync()
+            }
         } catch (e: IOException) {
-            atomic.failWrite(out)
+            started.forEach { (atomic, out) -> atomic.failWrite(out) }
             throw e
         }
+        started.forEach { (atomic, out) -> atomic.finishWrite(out) }
     }
 
     @Synchronized
@@ -181,4 +179,10 @@ class StudioRepository(private val context: Context) {
         ).joinToString(" ")
         currentLogFile().appendText("${tsFmt.format(Date())};${event.direction};$mode;${event.bytes.toHex()};$detail\n")
     }
+}
+
+/** A folder left by an earlier installation can belong to it and refuse access; then a numbered one is used. */
+internal fun writableDir(parent: File?, name: String, usable: (File) -> Boolean = { it.canRead() && it.canWrite() }): File {
+    val dirs = (1..9).map { File(parent, if (it == 1) name else "${name}_$it") }
+    return dirs.firstOrNull { it.mkdirs(); usable(it) } ?: dirs.first()
 }

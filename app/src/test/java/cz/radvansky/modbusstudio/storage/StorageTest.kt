@@ -1,0 +1,96 @@
+// File: ModbusStudio/app/src/test/java/cz/radvansky/modbusstudio/storage/StorageTest.kt
+package cz.radvansky.modbusstudio.storage
+
+import cz.radvansky.modbusstudio.model.DeviceProfile
+import cz.radvansky.modbusstudio.model.MacroDefinition
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import java.security.GeneralSecurityException
+import javax.crypto.KeyGenerator
+
+class StorageTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    private val device = DeviceProfile("d1", 1, "Pump")
+    private val macro = MacroDefinition("m1", "Read", "d1", "READ_HR @ 100 2")
+
+    private fun check(d: DeviceProfile = device, m: MacroDefinition = macro) = invalidItem(Backup(listOf(d), listOf(m)))
+
+    @Test fun acceptsValuesAtTheLimits() {
+        assertNull(check())
+        assertNull(invalidItem(Backup(emptyList(), emptyList())))
+        assertNull(check(device.copy(slaveId = 247, baudRate = 300, parity = 2, stopBits = 2, timeoutMs = 50, retries = 0)))
+        assertNull(check(device.copy(baudRate = 1_000_000, timeoutMs = 60_000, retries = 10)))
+        assertNull(check(m = macro.copy(deviceId = null, repeat = 0, intervalMs = 0)))
+        assertNull(check(m = macro.copy(repeat = 1_000_000, intervalMs = 86_400_000)))
+    }
+
+    @Test fun refusesWrongDevices() {
+        val wrong = listOf(
+            device.copy(id = " "), device.copy(slaveId = 0), device.copy(slaveId = 248), device.copy(baudRate = 299), device.copy(baudRate = 1_000_001),
+            device.copy(parity = -1), device.copy(parity = 3), device.copy(stopBits = 0), device.copy(stopBits = 3),
+            device.copy(timeoutMs = 49), device.copy(timeoutMs = 60_001), device.copy(retries = -1), device.copy(retries = 11)
+        )
+        for (d in wrong) assertEquals(d.toString(), "Pump", check(d, macro.copy(deviceId = null)))
+        assertEquals("Second", invalidItem(Backup(listOf(device, device.copy(name = "Second")), emptyList())))
+    }
+
+    @Test fun refusesWrongMacros() {
+        val wrong = listOf(
+            macro.copy(id = ""), macro.copy(deviceId = "gone"), macro.copy(repeat = -1), macro.copy(repeat = 1_000_001),
+            macro.copy(intervalMs = -1), macro.copy(intervalMs = 86_400_001)
+        )
+        for (m in wrong) assertEquals(m.toString(), "Read", check(m = m))
+        assertEquals("Second", invalidItem(Backup(listOf(device), listOf(macro, macro.copy(name = "Second")))))
+    }
+
+    @Test fun limitsTheSizeOfABackup() {
+        val limit = 5 * 1024 * 1024
+        assertEquals(limit, readBackup(ByteArrayInputStream(ByteArray(limit) { 32 })).length)
+        assertThrows(BackupException::class.java) { readBackup(ByteArrayInputStream(ByteArray(limit + 1))) }
+    }
+
+    @Test fun encryptsThePassword() {
+        fun key() = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val key = key()
+        val secret = encrypt("heslo \u017e;", key)
+        assertEquals("heslo \u017e;", decrypt(secret, key))
+        assertNotEquals(secret, encrypt("heslo \u017e;", key))
+        assertThrows(GeneralSecurityException::class.java) { decrypt(secret, key()) }
+    }
+
+    @Test fun keepsRecordingsInUse() {
+        fun file(name: String, time: Long): File = folder.newFile(name).apply { setLastModified(time * 10_000) }
+        val oldLog = file("modbus_1.csv", 1)
+        val newLog = file("modbus_2.csv", 2)
+        val oldValues = file("values_1.csv", 1)
+        val newValues = file("values_2.csv", 2)
+        val logs = listOf(oldLog, newLog)
+        val values = listOf(oldValues, newValues)
+        assertEquals(listOf(oldLog, oldValues, newValues), oldRecordings(logs, values, newLog, null, false))
+        assertEquals(listOf(newLog, oldValues), oldRecordings(logs, values, oldLog, null, true))
+        assertEquals(listOf(oldLog, newValues), oldRecordings(logs, values, null, oldValues, false))
+        assertEquals(emptyList<File>(), oldRecordings(emptyList(), emptyList(), null, null, true))
+    }
+
+    @Test fun recognizesAFullDisk() {
+        assertTrue(isDiskFull(IOException("copy", IOException("write failed: ENOSPC (No space left on device)"))))
+        assertFalse(isDiskFull(IOException()))
+    }
+
+    @Test
+    fun folderOfAnEarlierInstallationIsReplaced() {
+        val parent = java.nio.file.Files.createTempDirectory("studio").toFile()
+        try {
+            assertEquals("logs", writableDir(parent, "logs").name)
+            assertEquals("logs_2", writableDir(parent, "logs") { it.name != "logs" }.name)
+        } finally {
+            parent.deleteRecursively()
+        }
+    }
+}

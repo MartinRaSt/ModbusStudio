@@ -111,7 +111,7 @@ data class CommandForm(
     }
 
     private fun registers(order: WordOrder): List<Int> {
-        val items = if (type == ValueType.ASCII) listOf(value) else value.split(Regex("[\\s;]+")).filter { it.isNotEmpty() }
+        val items = if (type.byteSize == 1) listOf(value) else value.split(Regex("[\\s;]+")).filter { it.isNotEmpty() }
         if (items.isEmpty() || items.first().isEmpty()) fail(InputError.BAD_VALUE)
         return try {
             items.flatMap {
@@ -168,6 +168,7 @@ data class CommandForm(
             CountUnit.BYTES -> n
             CountUnit.VALUES -> n * type.byteSize
         }
+        if (bytes < type.byteSize) fail(InputError.BAD_COUNT)
         val regs = (bytes + 1) / 2
         checkRange(addr, regs, 125)
         return ReadRange(addr, regs, bytes)

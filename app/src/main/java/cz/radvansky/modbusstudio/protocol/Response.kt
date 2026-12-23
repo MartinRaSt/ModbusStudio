@@ -79,7 +79,7 @@ class FrameAssembler(private val tx: ByteArray, private val ignoreEcho: Boolean,
 
     fun add(data: ByteArray) { rx += data }
 
-    val isEmpty get() = rx.isEmpty()
+    val size get() = rx.size
 
     /** Only a hint to finish early: unknown functions always wait for silence on the line. */
     val isComplete: Boolean

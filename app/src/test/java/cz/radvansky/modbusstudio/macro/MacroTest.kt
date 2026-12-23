@@ -62,6 +62,12 @@ class MacroTest {
         expect(1, InputError.BAD_SLAVE, "READ_HR 248 100 1")
         expect(1, InputError.BAD_VALUE, "WRITE_REG_VAL @ 1 UINT16 70000")
         expect(1, InputError.BAD_VALUE, "DELAY -5")
+        for (value in listOf("UINT16 1\$last", "UINT16 \$last0", "ASCII \$last")) expect(1, InputError.BAD_VALUE, "WRITE_REG_VAL @ 2 $value")
+        expect(1, InputError.BAD_VALUE, "WRITE_COILS @ 2 \$last")
+        expect(1, InputError.BAD_ADDRESS, "WRITE_REG_VAL @ 70000 UINT16 \$last")
+        expect(1, InputError.PAST_END, "WRITE_REG_VAL @ 65535 FLOAT32 \$last")
+        expect(1, InputError.BAD_VALUE, "WRITE_REGS @ 1 FLOAT64 1e999")
+        expect(1, InputError.BAD_VALUE, "WRITE_REGS @ 1 ASCII M\u011b\u0159en\u00ed")
         assertTrue(sent.isEmpty())
     }
 
@@ -115,6 +121,24 @@ class MacroTest {
         assertEquals(listOf(1, 2, 3, 4), cycles.map { it.number })
         // Three intervals plus one request of 60 ms, not four requests on top of the intervals
         assertTrue("$ms ms", ms in 480..680)
+    }
+
+    @Test
+    fun numbersKeepTheirPrecision() {
+        assertEquals("1234567.891234", number(1234567.891234))
+        assertEquals("40000000.55", number(40000000.55))
+        assertEquals("123456789.4", number(123456789.4))
+        assertEquals("0.3", number(0.1 + 0.2))
+        assertEquals("-25", number(-25.0))
+        assertEquals("4294967295", number(4294967295.0))
+        assertEquals("1.5E200", number(1.5e200))
+    }
+
+    @Test
+    fun manySeriesKeepFewerSamples() {
+        var run = ValueRun("m", "M", false, List(2000) { "C $it" }, 0)
+        repeat(300) { run = run.add(Cycle(it + 1, 0, emptyList())) }
+        assertEquals(250, run.samples.size)
     }
 
     @Test

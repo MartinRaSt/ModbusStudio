@@ -25,7 +25,7 @@ android {
         targetSdk = 35
         // Grows with every commit, so each release can update the previous one
         versionCode = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
-        versionName = "1.1"
+        versionName = "1.2"
         buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }}\"")
     }
 
@@ -53,6 +53,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The USB library logs through android.util.Log
+    testOptions { unitTests.isReturnDefaultValues = true }
 
     packaging {
         resources {

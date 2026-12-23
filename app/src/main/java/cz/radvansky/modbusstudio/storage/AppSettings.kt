@@ -10,7 +10,9 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class AppSettings(
     val textSize: TextSize = TextSize.LARGE,
     val theme: ThemeMode = ThemeMode.SYSTEM,
-    val recordToFile: Boolean = true
+    val recordToFile: Boolean = true,
+    /** Tree URI of the folder for exports, chosen by the user. */
+    val exportFolder: String? = null
 )
 
 class SettingsStore(context: Context) {
@@ -19,12 +21,14 @@ class SettingsStore(context: Context) {
     fun load() = AppSettings(
         textSize = TextSize.entries.find { it.name == prefs.getString("textSize", null) } ?: TextSize.LARGE,
         theme = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM,
-        recordToFile = prefs.getBoolean("recordToFile", true)
+        recordToFile = prefs.getBoolean("recordToFile", true),
+        exportFolder = prefs.getString("exportFolder", null)
     )
 
     fun save(s: AppSettings) = prefs.edit {
         putString("textSize", s.textSize.name)
         putString("theme", s.theme.name)
         putBoolean("recordToFile", s.recordToFile)
+        putString("exportFolder", s.exportFolder)
     }
 }

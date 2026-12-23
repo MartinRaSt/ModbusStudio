@@ -53,6 +53,13 @@ fun parseScript(script: String): List<MacroCommand> {
     return commands
 }
 
+/** False also for a script with a mistake, which cannot run. */
+fun writes(script: String): Boolean = try {
+    parseScript(script).any { it is ModbusCommand && !it.form.isRead }
+} catch (e: ScriptException) {
+    false
+}
+
 private fun fail(error: InputError): Nothing = throw InputException(error)
 
 private fun parseLine(text: String): MacroCommand {
@@ -87,8 +94,10 @@ private fun parseLine(text: String): MacroCommand {
         else -> write(text, slave, base, parts, calc)
     }
     // Finds every mistake in addresses, counts and values; $last is only known during the run
-    if (LAST !in command.form.value) command.form.build(slave ?: 1, WordOrder.ABCD)
-    else if (command.form.type.byteSize == 1) fail(InputError.BAD_VALUE)
+    val value = command.form.value
+    val misused = LAST in value && (function == 15 || command.form.type.byteSize == 1 || value.split(Regex("[\\s;]+")).any { LAST in it && it != LAST })
+    if (misused) fail(InputError.BAD_VALUE)
+    command.form.copy(value = value.replace(LAST, "0")).build(slave ?: 1, WordOrder.ABCD)
     return command
 }
 

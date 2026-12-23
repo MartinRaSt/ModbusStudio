@@ -3,10 +3,15 @@ package cz.radvansky.modbusstudio.ui
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.text.format.Formatter
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,28 +24,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.radvansky.modbusstudio.BuildConfig
 import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.model.SmtpConfig
-import cz.radvansky.modbusstudio.storage.TextSize
-import cz.radvansky.modbusstudio.storage.ThemeMode
+import cz.radvansky.modbusstudio.storage.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private const val PROJECT_URL = "https://github.com/MartinRaSt/ModbusStudio"
 
 @Composable
 fun SettingsScreen(vm: StudioViewModel) {
+    val data = viewModel<DataViewModel>()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         AppearanceSection(vm)
-        LogSection(vm)
+        LogSection(vm, data)
+        DataSection(vm, data)
         MailSection(vm)
         AboutSection(vm)
     }
@@ -68,15 +84,10 @@ private fun AppearanceSection(vm: StudioViewModel) = Section(stringResource(R.st
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LogSection(vm: StudioViewModel) {
+private fun LogSection(vm: StudioViewModel, data: DataViewModel) {
     val context = LocalContext.current
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    var changes by remember { mutableIntStateOf(0) }
-    val files by produceState<List<Long>?>(null, changes) {
-        value = withContext(Dispatchers.IO) { vm.repo.logsDir.listFiles()?.map { it.length() } }
-    }
-
     fun withLogFile(open: () -> File, use: (File) -> Unit) {
         scope.launch {
             try {
@@ -84,7 +95,7 @@ private fun LogSection(vm: StudioViewModel) {
             } catch (e: IOException) {
                 vm.message = UiText(R.string.settings_log_error, e.message ?: e.javaClass.simpleName, isError = true)
             }
-            changes++
+            data.filesChanged()
         }
     }
 
@@ -101,11 +112,191 @@ private fun LogSection(vm: StudioViewModel) {
             BigOutlinedButton(stringResource(R.string.settings_log_share), { send(false) })
             BigOutlinedButton(stringResource(R.string.settings_log_mail), {
                 if (vm.smtp.host.isBlank() || vm.smtp.toAddress.isBlank()) vm.message = UiText(R.string.settings_mail_missing, isError = true)
+                else if (vm.repo.smtpPasswordLost) vm.message = UiText(R.string.settings_mail_password_lost, isError = true)
                 else send(true)
             }, enabled = vm.message?.id != R.string.message_sending)
         }
-        Text(stringResource(R.string.settings_log_folder, vm.repo.logsDir.path))
-        files?.let { Text(stringResource(R.string.settings_log_size, it.size, Formatter.formatFileSize(context, it.sum()))) }
+    }
+}
+
+/** Work with files that continues when the tablet is rotated or another screen is opened. */
+class DataViewModel : ViewModel() {
+    /** What is being done now; null when nothing is. */
+    var progress by mutableStateOf<UiText?>(null)
+        private set
+    /** Grows when the recordings may have changed. */
+    var changes by mutableIntStateOf(0)
+        private set
+    /** Waiting for a confirmation. */
+    var toDelete by mutableStateOf<List<File>?>(null)
+    var toRestore by mutableStateOf<Backup?>(null)
+
+    fun filesChanged() { changes++ }
+
+    /** Runs [work] off the main thread and shows the message it returns, or [failed]. */
+    private fun start(vm: StudioViewModel, failed: Int, work: suspend () -> UiText?) {
+        if (progress != null) return
+        progress = UiText(R.string.settings_data_working)
+        viewModelScope.launch {
+            try {
+                vm.message = withContext(Dispatchers.IO) { work() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Settings", "Work with files failed", e)
+                vm.message = when {
+                    e is BackupException -> UiText(e.text, e.item, isError = true)
+                    isDiskFull(e) -> UiText(R.string.settings_data_full, isError = true)
+                    else -> UiText(failed, isError = true)
+                }
+            } finally {
+                progress = null
+                filesChanged()
+            }
+        }
+    }
+
+    fun export(vm: StudioViewModel, resolver: ContentResolver, folder: Uri) = start(vm, R.string.settings_export_failed) {
+        val files = vm.repo.csvFiles(vm.repo.logsDir) + vm.repo.csvFiles(vm.repo.valuesDir)
+        val result = exportFiles(resolver, folder, files) { progress = UiText(R.string.settings_export_progress, it, files.size) }
+        UiText(R.string.settings_export_done, result.copied, result.skipped)
+    }
+
+    fun findOld(vm: StudioViewModel) {
+        val busy = vm.busy
+        val shown = vm.valuesFile
+        start(vm, R.string.settings_delete_failed) {
+            val files = vm.repo.oldRecordings(shown, busy)
+            if (files.isEmpty()) UiText(R.string.settings_delete_nothing) else { toDelete = files; null }
+        }
+    }
+
+    fun delete(vm: StudioViewModel, confirmed: List<File>) {
+        val busy = vm.busy
+        val shown = vm.valuesFile
+        start(vm, R.string.settings_delete_failed) {
+            // A run may have started while the question was on the screen
+            val files = confirmed.intersect(vm.repo.oldRecordings(shown, busy).toSet())
+            val deleted = files.count { it.delete() }
+            if (deleted == files.size) UiText(R.string.settings_delete_done, deleted)
+            else UiText(R.string.settings_delete_partial, deleted, files.size - deleted, isError = true)
+        }
+    }
+
+    fun saveBackup(vm: StudioViewModel, resolver: ContentResolver, target: Uri) {
+        val backup = Backup(vm.devices, vm.macros)
+        start(vm, R.string.settings_backup_failed) {
+            writeDocument(resolver, target, backupText(backup))
+            UiText(R.string.settings_backup_done, backup.devices.size, backup.macros.size)
+        }
+    }
+
+    fun openBackup(vm: StudioViewModel, resolver: ContentResolver, source: Uri) = start(vm, R.string.settings_restore_unreadable) {
+        toRestore = parseBackup((resolver.openInputStream(source) ?: throw IOException(source.toString())).use(::readBackup))
+        null
+    }
+
+    /** On the main thread like every other save, so nothing can change the devices in the meantime. */
+    fun restore(vm: StudioViewModel, backup: Backup) {
+        vm.message = if (vm.busy) UiText(R.string.settings_restore_busy, isError = true) else try {
+            vm.repo.restore(backup)
+            vm.reloadData()
+            UiText(R.string.settings_restore_done, backup.devices.size, backup.macros.size)
+        } catch (e: IOException) {
+            Log.w("Settings", "Restore failed", e)
+            UiText(R.string.settings_restore_failed, isError = true)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DataSection(vm: StudioViewModel, data: DataViewModel) {
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val folder = vm.settings.exportFolder?.let(Uri::parse)
+    val ready = data.progress == null
+    val sizes by produceState<List<List<Long>>?>(null, data.changes, vm.busy) {
+        value = withContext(Dispatchers.IO) { listOf(vm.repo.logsDir, vm.repo.valuesDir).map { dir -> vm.repo.csvFiles(dir).map { it.length() } } }
+    }
+    // Empty means the folder is not available
+    val folderName by produceState<String?>(null, folder, data.changes) {
+        value = if (folder == null) null else withContext(Dispatchers.IO) { folderName(resolver, folder) ?: "" }
+    }
+
+    val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
+        if (chosen != null) try {
+            val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            resolver.takePersistableUriPermission(chosen, access)
+            vm.updateSettings(vm.settings.copy(exportFolder = chosen.toString()))
+            // The access may already be gone, then there is nothing to release
+            if (folder != null && folder != chosen && resolver.persistedUriPermissions.any { it.uri == folder }) resolver.releasePersistableUriPermission(folder, access)
+        } catch (_: SecurityException) {
+            vm.message = UiText(R.string.settings_folder_refused, isError = true)
+        }
+    }
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        if (it != null) data.saveBackup(vm, resolver, it)
+    }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        if (it != null) data.openBackup(vm, resolver, it)
+    }
+    fun <T> ActivityResultLauncher<T>.open(input: T) = try {
+        launch(input)
+    } catch (_: ActivityNotFoundException) {
+        vm.message = UiText(R.string.settings_data_no_picker, isError = true)
+    }
+
+    Section(stringResource(R.string.settings_data)) {
+        for ((i, dir) in listOf(vm.repo.logsDir, vm.repo.valuesDir).withIndex()) {
+            Text(stringResource(if (i == 0) R.string.settings_data_logs else R.string.settings_data_values, dir.path))
+            sizes?.get(i)?.let { Text(stringResource(R.string.settings_log_size, it.size, Formatter.formatFileSize(context, it.sum()))) }
+        }
+        data.progress?.let {
+            Text(stringResource(it.id, *it.args), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
+        }
+
+        Text(stringResource(R.string.settings_export), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_export_help))
+        when {
+            folder == null -> Text(stringResource(R.string.settings_folder_none))
+            folderName == "" -> Text(stringResource(R.string.settings_folder_missing), color = MaterialTheme.colorScheme.error)
+            else -> folderName?.let { Text(stringResource(R.string.settings_folder_chosen, it)) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigOutlinedButton(stringResource(R.string.settings_folder_choose), { chooseFolder.open(null) }, enabled = ready)
+            BigButton(stringResource(R.string.settings_export_button), { if (folder != null) data.export(vm, resolver, folder) }, enabled = ready && folder != null)
+        }
+
+        Text(stringResource(R.string.settings_delete), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_delete_help))
+        BigOutlinedButton(stringResource(R.string.settings_delete_button), { data.findOld(vm) }, enabled = ready)
+
+        Text(stringResource(R.string.settings_backup), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_backup_help))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigOutlinedButton(stringResource(R.string.settings_backup_button), {
+                createBackup.open("modbus-studio-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.json")
+            }, enabled = ready)
+            // Other apps often do not know the type of a JSON file, so all files are offered
+            BigOutlinedButton(stringResource(R.string.settings_restore_button), { openBackup.open(arrayOf("*/*")) }, enabled = ready && !vm.busy)
+        }
+        if (vm.busy) Text(stringResource(R.string.settings_restore_busy))
+    }
+
+    data.toDelete?.let { files ->
+        val size = remember(files) { Formatter.formatFileSize(context, files.sumOf { it.length() }) }
+        ConfirmDialog(
+            stringResource(R.string.settings_delete_title), stringResource(R.string.settings_delete_text, files.size, size),
+            stringResource(R.string.delete), { data.delete(vm, files) }, { data.toDelete = null }
+        )
+    }
+    data.toRestore?.let { backup ->
+        ConfirmDialog(
+            stringResource(R.string.settings_restore_title),
+            stringResource(R.string.settings_restore_text, backup.devices.size, backup.macros.size, vm.devices.size, vm.macros.size),
+            stringResource(R.string.settings_restore_confirm), { data.restore(vm, backup) }, { data.toRestore = null }
+        )
     }
 }
 
@@ -146,12 +337,16 @@ private fun MailSection(vm: StudioViewModel) {
             )
         }
         BigSwitch(stringResource(R.string.settings_mail_show_password), showPassword, { showPassword = it })
+        if (vm.repo.smtpPasswordLost && vm.smtp.password.isEmpty()) {
+            Text(stringResource(R.string.settings_mail_password_lost), color = MaterialTheme.colorScheme.error)
+        }
         Text(stringResource(R.string.settings_mail_password_warning))
         if (edited != vm.smtp) Text(stringResource(R.string.settings_mail_unsaved))
         BigButton(stringResource(R.string.settings_mail_save), {
             if (edited != null) {
-                vm.updateSmtp(edited)
                 vm.message = UiText(R.string.settings_mail_saved)
+                // Replaces the message when the save fails
+                vm.updateSmtp(edited)
             }
         }, enabled = edited != null && edited != vm.smtp)
     }

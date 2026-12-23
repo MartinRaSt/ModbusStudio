@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File: ModbusStudio/app/src/main/res/values-cs/strings_values.xml -->
+<resources>
+    <string name="values_none">Zatím tu nejsou žádné hodnoty. Otevřete obrazovku Makra a spusťte makro. Přečtené hodnoty se zobrazí zde.</string>
+    <string name="values_simulated">SIMULACE</string>
+    <string name="values_progress_of">Čtení %1$d z %2$d – %3$s</string>
+    <string name="values_progress">Čtení %1$d – %2$s</string>
+    <string name="values_running">probíhá</string>
+    <string name="values_finished">dokončeno</string>
+    <string name="values_stopped">zastaveno</string>
+    <string name="values_again">Spustit znovu</string>
+    <string name="values_last">Poslední čtení</string>
+    <string name="values_read_at">Čas: %1$s</string>
+    <string name="values_error">CHYBA: %1$s</string>
+    <string name="values_missing">chyba</string>
+    <string name="values_range">Co zobrazit v grafu</string>
+    <string name="values_range_last">Posledních %1$d čtení</string>
+    <string name="values_range_all">Vše, co je uloženo</string>
+    <string name="values_chart_limit">Graf ukazuje jen prvních %1$d hodnot z %2$d.</string>
+    <string name="values_touch">Dotkněte se grafu a uvidíte přesné hodnoty. Dotykem názvu pod grafem čáru skryjete nebo zobrazíte.</string>
+    <string name="values_nothing">Není co nakreslit. Buď jsou všechny čáry skryté, nebo se žádnou hodnotu nepodařilo přečíst.</string>
+    <string name="values_chart_description">Graf %1$s, čas od %2$s do %3$s.</string>
+    <string name="values_line_description">%1$s: nejméně %2$s, nejvíce %3$s, naposledy %4$s.</string>
+    <string name="values_stats">Souhrn celého běhu</string>
+    <string name="values_table_limit">Tabulka ukazuje jen prvních %1$d hodnot z %2$d. Všechny najdete v souboru, který lze sdílet.</string>
+    <string name="values_name">Název</string>
+    <string name="values_stat_last">Poslední</string>
+    <string name="values_min">Nejméně</string>
+    <string name="values_max">Nejvíce</string>
+    <string name="values_mean">Průměr</string>
+    <string name="values_errors">Chyby</string>
+    <string name="values_cycles">Posledních %1$d čtení, nejnovější nahoře</string>
+    <string name="values_time">Čas</string>
+    <string name="values_share_title">Uložit a poslat</string>
+    <string name="values_no_file">Toto makro nečte žádná čísla, proto není k dispozici soubor s hodnotami ani graf.</string>
+    <string name="values_share">Sdílet hodnoty (CSV)</string>
+    <string name="values_mail">Poslat hodnoty e-mailem</string>
+    <string name="values_picture">Sdílet graf jako obrázek</string>
+    <string name="values_subject">Hodnoty Modbus: %1$s</string>
+    <string name="values_mail_missing">E-mail ještě není nastavený. Otevřete obrazovku Nastavení a vyplňte server a adresu „Komu“.</string>
+    <string name="values_picture_error">Obrázek se nepodařilo uložit. Zkontrolujte volné místo v tabletu. (%1$s)</string>
+</resources>

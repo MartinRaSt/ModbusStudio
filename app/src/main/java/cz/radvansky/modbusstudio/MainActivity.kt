@@ -17,4 +17,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { StudioTheme(vm.settings) { StudioScreen(vm) } }
     }
+
+    // Android may freeze the app in the background and resume writing to the device much later
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.stop()
+    }
 }

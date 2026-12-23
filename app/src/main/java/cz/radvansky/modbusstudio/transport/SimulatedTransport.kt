@@ -7,7 +7,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Practice device: answers every slave ID, registers change slowly until they are written. */
+/** Practice device: answers at the address of the selected device, registers change slowly until they are written. */
 class SimulatedTransport : ModbusTransport {
     override val isSimulated = true
     private val registers = mutableMapOf<Int, Int>()
@@ -16,7 +16,7 @@ class SimulatedTransport : ModbusTransport {
 
     override suspend fun transceive(tx: ByteArray, device: DeviceProfile, exact: Boolean): ByteArray {
         delay(60)
-        if (tx.size < 8 || !ModbusCodec.verifyCrc(tx) || tx[0].toInt() == 0) return ByteArray(0)
+        if (tx.size < 8 || !ModbusCodec.verifyCrc(tx) || (tx[0].toInt() and 0xFF) != device.slaveId) return ByteArray(0)
         step++
         val address = u16(tx, 2)
         val arg = u16(tx, 4)

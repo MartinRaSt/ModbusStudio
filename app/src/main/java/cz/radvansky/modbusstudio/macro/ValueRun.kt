@@ -22,11 +22,15 @@ class ValueRun(
         val read = cycle.results.flatMap { it.values }
         // A cycle ended by a lost connection has fewer results
         val values = List(series.size) { read.getOrNull(it) }
-        val kept = if (samples.size >= MAX_SAMPLES) samples.drop(samples.size - MAX_SAMPLES + 1) else samples
+        val max = minOf(MAX_SAMPLES, MAX_VALUES / maxOf(1, series.size))
+        val kept = if (samples.size >= max) samples.drop(samples.size - max + 1) else samples
         return ValueRun(macroId, name, simulated, series, repeat, kept + Sample(cycle.timeMs, values), stats.zip(values) { s, v -> s.add(v) }, cycle)
     }
 
     companion object {
         const val MAX_SAMPLES = 5000
+
+        /** Limits the memory of runs with many series. */
+        private const val MAX_VALUES = 500_000
     }
 }

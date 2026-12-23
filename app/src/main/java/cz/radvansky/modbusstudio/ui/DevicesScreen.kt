@@ -46,6 +46,7 @@ private fun wordOrderName(order: WordOrder): Int = when (order) {
 
 private fun numberIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DevicesScreen(vm: StudioViewModel) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -57,8 +58,28 @@ fun DevicesScreen(vm: StudioViewModel) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BigButton(stringResource(R.string.device_add), { editId = null; editing = true })
+                FlowFields {
+                    BigButton(stringResource(R.string.device_add), { editId = null; editing = true })
+                    BigOutlinedButton(stringResource(R.string.test_button), { vm.testDevice() }, enabled = vm.isConnected && !vm.busy)
+                    BigOutlinedButton(stringResource(R.string.scan_button), { vm.scan() }, enabled = vm.isConnected && !vm.busy)
+                }
                 Text(stringResource(if (vm.busy) R.string.device_busy else if (vm.devices.isEmpty()) R.string.device_empty else R.string.device_hint))
+            }
+        }
+        if (vm.scanAddress != null || vm.scanFound.isNotEmpty()) item {
+            Section(stringResource(R.string.scan_title)) {
+                vm.scanAddress?.let { Text(stringResource(R.string.scan_progress, it)) }
+                for (address in vm.scanFound) {
+                    val known = vm.devices.find { it.slaveId == address }
+                    if (known != null) Text(stringResource(R.string.scan_known, address, known.name))
+                    else {
+                        val name = stringResource(R.string.scan_name, address)
+                        BigButton(stringResource(R.string.scan_add, address), {
+                            // Speed and parity are those the device has just answered with
+                            vm.selectedDevice?.let { vm.saveDevice(it.copy(id = UUID.randomUUID().toString(), slaveId = address, name = name, note = "")) }
+                        }, enabled = !vm.busy)
+                    }
+                }
             }
         }
         items(vm.devices, key = { it.id }) { d ->

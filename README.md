@@ -3,8 +3,8 @@
 Android tablet application for working with Modbus RTU devices over a USB to RS485
 converter connected through USB OTG. Written in Kotlin with Jetpack Compose.
 
-> **Status: in development.** Communication, the log and simple macros work with the
-> built-in simulated device. Communication over a real USB converter is implemented and
+> **Status: in development.** All functions below work with the built-in
+> simulated device. Communication over a real USB converter is implemented and
 > checked against the source of the USB library, but **not yet tested on hardware**.
 
 ## Features
@@ -17,9 +17,10 @@ converter connected through USB OTG. Written in Kotlin with Jetpack Compose.
 | Commands typed in HEX, CRC checked or added automatically | Done |
 | Communication log with sent and received bytes, recording to CSV, share and e-mail | Done, e-mail not tested |
 | Simulated device for trying the app without hardware | Done |
-| Macros: create, edit, run once | Done |
-| Macros: repetition, form, chart of values | Planned |
-| Choice of data folder, backup, bus scan | Planned |
+| Macros per device: form or script, repetition with an interval, calculations | Done |
+| Values: chart, statistics, table, CSV and picture | Done |
+| Connection test and search for devices on the bus | Done |
+| Export to a chosen folder, deleting old recordings, backup of devices and macros | Done |
 
 ## Requirements
 

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File: ModbusStudio/app/src/main/res/values/strings_values.xml -->
+<resources>
+    <string name="values_none">There are no values yet. Open the Macros screen and run a macro. The values it reads will appear here.</string>
+    <string name="values_simulated">SIMULATION</string>
+    <string name="values_progress_of">Reading %1$d of %2$d – %3$s</string>
+    <string name="values_progress">Reading %1$d – %2$s</string>
+    <string name="values_running">running</string>
+    <string name="values_finished">finished</string>
+    <string name="values_stopped">stopped</string>
+    <string name="values_again">Run again</string>
+    <string name="values_last">Last reading</string>
+    <string name="values_read_at">Time: %1$s</string>
+    <string name="values_error">ERROR: %1$s</string>
+    <string name="values_missing">error</string>
+    <string name="values_range">What to show in the chart</string>
+    <string name="values_range_last">Last %1$d readings</string>
+    <string name="values_range_all">Everything kept</string>
+    <string name="values_chart_limit">The chart shows only the first %1$d of %2$d values.</string>
+    <string name="values_touch">Touch the chart to see the exact values. Touch a name below the chart to hide or show its line.</string>
+    <string name="values_nothing">There is nothing to draw. Either all lines are hidden, or no value was read.</string>
+    <string name="values_chart_description">Chart %1$s, time from %2$s to %3$s.</string>
+    <string name="values_line_description">%1$s: minimum %2$s, maximum %3$s, last %4$s.</string>
+    <string name="values_stats">Summary of the whole run</string>
+    <string name="values_table_limit">The table shows only the first %1$d of %2$d values. All of them are in the shared file.</string>
+    <string name="values_name">Name</string>
+    <string name="values_stat_last">Last</string>
+    <string name="values_min">Minimum</string>
+    <string name="values_max">Maximum</string>
+    <string name="values_mean">Average</string>
+    <string name="values_errors">Errors</string>
+    <string name="values_cycles">Last %1$d readings, newest first</string>
+    <string name="values_time">Time</string>
+    <string name="values_share_title">Save and send</string>
+    <string name="values_no_file">This macro reads no numbers, so there is no file with values and no chart.</string>
+    <string name="values_share">Share values (CSV)</string>
+    <string name="values_mail">Send values by e-mail</string>
+    <string name="values_picture">Share chart as picture</string>
+    <string name="values_subject">Modbus values: %1$s</string>
+    <string name="values_mail_missing">E-mail is not set up yet. Open the Settings screen and fill in the mail server and the “Send to” address.</string>
+    <string name="values_picture_error">The picture could not be saved. Check the free space on the tablet. (%1$s)</string>
+</resources>
