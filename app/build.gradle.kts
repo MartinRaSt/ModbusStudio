@@ -25,7 +25,7 @@ android {
         targetSdk = 35
         // Grows with every commit, so each release can update the previous one
         versionCode = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
-        versionName = "1.9"
+        versionName = "1.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }}\"")
     }

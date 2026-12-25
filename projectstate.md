@@ -14,6 +14,7 @@ USB to RS485 converter. Design: [2026-12-23](documentation/2026-12-23-complete-a
 
 ## Done (2026-12-25)
 
+- Version 1.10: addresses 0 (all devices, only writing) and 248 to 255; at 254 a device may answer with its own address
 - Version 1.9: e-mail through the mail app of the tablet next to SMTP, text size as in the tablet
 - Version 1.8: list of recorded logs of each device with view, print, e-mail, share and save; database version 3
 - Version 1.7: macros grouped by device and for all devices, more standard speeds, endian names of word orders
@@ -30,6 +31,7 @@ USB to RS485 converter. Design: [2026-12-23](documentation/2026-12-23-complete-a
   blocks the bus, suspect RTS: it is permanently on
 - Pulling the cable while idle and during a command: one message, then a clean reconnect
 - A slow device with a short timeout: a late answer must not be shown for another address
+- Address 254 on a device that supports it, and a write to address 0
 - STOP during a request followed at once by another request
 
 ## Next

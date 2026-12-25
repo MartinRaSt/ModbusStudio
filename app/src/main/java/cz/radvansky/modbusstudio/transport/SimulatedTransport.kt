@@ -2,6 +2,8 @@
 package cz.radvansky.modbusstudio.transport
 
 import cz.radvansky.modbusstudio.model.DeviceProfile
+import cz.radvansky.modbusstudio.protocol.ANY_ADDRESS
+import cz.radvansky.modbusstudio.protocol.BROADCAST
 import cz.radvansky.modbusstudio.protocol.ModbusCodec
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -16,7 +18,20 @@ class SimulatedTransport : ModbusTransport {
 
     override suspend fun transceive(tx: ByteArray, device: DeviceProfile, exact: Boolean): ByteArray {
         delay(60)
-        if (tx.size < 8 || !ModbusCodec.verifyCrc(tx) || (tx[0].toInt() and 0xFF) != device.slaveId) return ByteArray(0)
+        if (tx.size < 8 || !ModbusCodec.verifyCrc(tx)) return ByteArray(0)
+        return when (tx[0].toInt() and 0xFF) {
+            BROADCAST -> { answer(tx); ByteArray(0) }
+            // Answers with its own address, as real devices do
+            ANY_ADDRESS -> {
+                val own = if (device.slaveId in 1..247) device.slaveId else 1
+                answer(ModbusCodec.withCrc(byteArrayOf(own.toByte()) + tx.copyOfRange(1, tx.size - 2)))
+            }
+            device.slaveId -> answer(tx)
+            else -> ByteArray(0)
+        }
+    }
+
+    private fun answer(tx: ByteArray): ByteArray {
         step++
         val address = u16(tx, 2)
         val arg = u16(tx, 4)

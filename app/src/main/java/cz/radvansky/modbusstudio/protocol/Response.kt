@@ -52,7 +52,7 @@ fun checkResponse(request: ByteArray, response: ByteArray) {
     val expected = expectedLength(response)
     if (response.size < 5 || (expected != null && response.size < expected)) fail(ModbusError.INCOMPLETE)
     if (!ModbusCodec.verifyCrc(response)) fail(ModbusError.BAD_CRC)
-    if (response[0] != request[0]) fail(ModbusError.WRONG_SLAVE)
+    if (response[0] != request[0] && request.u8(0) != ANY_ADDRESS) fail(ModbusError.WRONG_SLAVE)
     val function = request.u8(1)
     if (response.u8(1) == function or 0x80) fail(ModbusError.EXCEPTION, response.u8(2))
     if (response.u8(1) != function) fail(ModbusError.WRONG_FUNCTION)

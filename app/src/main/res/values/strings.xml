@@ -140,11 +140,14 @@
     <string name="input_too_short">The command needs at least the device address and the function.</string>
     <string name="input_too_long">The command is longer than 256 bytes.</string>
     <string name="input_crc">The CRC at the end is wrong. Check the bytes, or delete the last two and the app will calculate them.</string>
-    <string name="input_slave">Select a device with an address from 1 to 247.</string>
+    <string name="input_slave">Use an address from 0 to 255.</string>
     <string name="input_address">The address must be a number from 0 to 65535, or 0x0000 to 0xFFFF.</string>
     <string name="input_notation">This address does not belong to the selected function. Numbers start at 1; registers can also be written from 40001, input registers from 30001, inputs from 10001.</string>
     <string name="input_count">Enter how many to read, at least 1. Longer types need more: 32 bits are 2 registers, 64 bits are 4.</string>
     <string name="input_too_many">That is too many for one command. The limit is 125 registers or 2000 bits for reading, 123 registers or 1968 bits for writing.</string>
+    <string name="input_broadcast_read">Address 0 means all devices and none of them answers. It can only be used for writing.</string>
+    <string name="message_broadcast">Sent to all devices. None of them confirms it.</string>
+    <string name="test_ok_any">The connection works. The device answered with its own address: %1$d.</string>
     <string name="input_past_end">The range goes past the last address, 65535.</string>
     <string name="input_value">Enter a value that fits the selected type.</string>
     <string name="input_odd_bytes">A register has 2 bytes and is always written whole. Enter an even number of bytes, for example 00 05.</string>

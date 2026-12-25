@@ -24,6 +24,8 @@ import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.SmtpConfig
 import cz.radvansky.modbusstudio.model.ValueType
+import cz.radvansky.modbusstudio.protocol.ANY_ADDRESS
+import cz.radvansky.modbusstudio.protocol.BROADCAST
 import cz.radvansky.modbusstudio.protocol.InputException
 import cz.radvansky.modbusstudio.protocol.ModbusCodec
 import cz.radvansky.modbusstudio.protocol.ModbusError
@@ -188,12 +190,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun testDevice() = runJob { device ->
+        if (device.slaveId == BROADCAST) {
+            showError(R.string.input_broadcast_read)
+            return@runJob
+        }
         try {
             session.exchange(ModbusCodec.buildFc03Holding(device.slaveId, 0, 1), device)
         } catch (e: ModbusException) {
             if (!e.isFromDevice) throw e
         }
-        message = UiText(R.string.test_ok, device.name)
+        // The last line of the log is the answer, also when it was a refusal
+        val own = lines.firstOrNull()?.event?.info?.slave
+        message = if (device.slaveId == ANY_ADDRESS && own != null && own != ANY_ADDRESS) UiText(R.string.test_ok_any, own) else UiText(R.string.test_ok, device.name)
     }
 
     /** Tries all addresses with the serial settings of the selected device. */
@@ -220,7 +228,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
             format != null -> formatPayload(ModbusCodec.extractPayload(rx), format, device)
             else -> null
         }
-        if (lastResult.isNullOrEmpty()) message = UiText(R.string.message_done)
+        if (lastResult.isNullOrEmpty()) message = UiText(if (rx.isEmpty()) R.string.message_broadcast else R.string.message_done)
     }
 
     private fun formatPayload(payload: ByteArray, format: ReadFormat, device: DeviceProfile): String =

@@ -138,11 +138,14 @@
     <string name="input_too_short">Příkaz musí mít aspoň adresu zařízení a funkci.</string>
     <string name="input_too_long">Příkaz je delší než 256 bajtů.</string>
     <string name="input_crc">CRC na konci nesouhlasí. Zkontrolujte bajty, nebo poslední dva smažte a aplikace je dopočítá.</string>
-    <string name="input_slave">Vyberte zařízení s adresou 1 až 247.</string>
+    <string name="input_slave">Použijte adresu od 0 do 255.</string>
     <string name="input_address">Adresa musí být číslo 0 až 65535 nebo 0x0000 až 0xFFFF.</string>
     <string name="input_notation">Tato adresa nepatří ke zvolené funkci. Čísluje se od 1; registry lze psát i od 40001, vstupní registry od 30001 a vstupy od 10001.</string>
     <string name="input_count">Zadejte, kolik se má přečíst, nejméně 1. Delší typy potřebují víc: 32 bitů jsou 2 registry, 64 bitů 4.</string>
     <string name="input_too_many">To je na jeden příkaz moc. Číst lze nejvýše 125 registrů nebo 2000 bitů, zapsat 123 registrů nebo 1968 bitů.</string>
+    <string name="input_broadcast_read">Adresa 0 znamená všechna zařízení a žádné z nich neodpovídá. Lze ji použít jen pro zápis.</string>
+    <string name="message_broadcast">Odesláno všem zařízením. Žádné z nich to nepotvrzuje.</string>
+    <string name="test_ok_any">Spojení funguje. Zařízení odpovědělo svou vlastní adresou: %1$d.</string>
     <string name="input_past_end">Rozsah přesahuje poslední adresu 65535.</string>
     <string name="input_value">Zadejte hodnotu, která odpovídá zvolenému typu.</string>
     <string name="input_odd_bytes">Registr má 2 bajty a zapisuje se vždy celý. Zadejte sudý počet bajtů, například 00 05.</string>

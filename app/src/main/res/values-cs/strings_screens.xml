@@ -12,7 +12,7 @@
     <string name="device_delete_title">Smazat toto zařízení?</string>
     <string name="device_delete_text">Zařízení „%1$s“ bude smazáno i s fotkami, dokumenty a svými makry (počet maker: %2$d). Záznamy jeho komunikace zůstanou. Nelze to vrátit zpět.</string>
     <string name="device_name">Název</string>
-    <string name="device_address">Adresa zařízení (1 až 247)</string>
+    <string name="device_address">Adresa zařízení (0 až 255)</string>
     <string name="device_baud">Rychlost komunikace (Bd)</string>
     <string name="device_baud_own">jiná rychlost</string>
     <string name="device_baud_own_label">Jiná rychlost (300 až 1000000)</string>
@@ -33,7 +33,11 @@
     <string name="device_echo">Ignorovat ozvěnu. Zapněte jen tehdy, když převodník vrací odeslané bajty zpět.</string>
     <string name="device_note">Poznámka</string>
     <string name="device_error_name">Zadejte název zařízení.</string>
-    <string name="device_error_address">Adresa musí být celé číslo od 1 do 247.</string>
+    <string name="device_error_address">Adresa musí být celé číslo od 0 do 255.</string>
+    <string name="device_address_help">1 až 247: jedno zařízení, běžná volba. 0: všechna zařízení, jen pro zápis. 254: jakékoli jedno zařízení, pokud to jeho výrobce podporuje.</string>
+    <string name="device_address_all">Adresa 0 znamená všechna zařízení najednou. Lze ji použít jen pro zápis a žádné zařízení ho nepotvrdí.</string>
+    <string name="device_address_any">U některých výrobců zařízení na adrese 254 odpoví, ať má nastavenou jakoukoli adresu. Připojené smí být jen jedno zařízení.</string>
+    <string name="device_address_reserved">Adresy 248 až 255 jsou v normě Modbus vyhrazené. Použijte je, jen pokud to uvádí návod k zařízení.</string>
     <string name="device_error_baud">Rychlost musí být celé číslo od 300 do 1000000.</string>
     <string name="device_error_choice">Vyberte jednu z možností.</string>
     <string name="device_error_timeout">Doba musí být celé číslo od 50 do 60000.</string>

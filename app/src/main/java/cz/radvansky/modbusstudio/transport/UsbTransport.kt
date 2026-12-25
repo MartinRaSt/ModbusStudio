@@ -7,6 +7,7 @@ import com.hoho.android.usbserial.driver.UsbSerialDriver
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.util.SerialInputOutputManager
 import cz.radvansky.modbusstudio.model.DeviceProfile
+import cz.radvansky.modbusstudio.protocol.ANY_ADDRESS
 import cz.radvansky.modbusstudio.protocol.FrameAssembler
 import cz.radvansky.modbusstudio.protocol.MAX_FRAME
 import cz.radvansky.modbusstudio.protocol.ModbusError
@@ -93,7 +94,9 @@ class UsbTransport internal constructor(
     private suspend fun dropLateAnswers(tx: ByteArray, device: DeviceProfile) {
         val previous = lastTx ?: return
         if (previous.contentEquals(tx)) return
-        if (previous[0] == tx[0]) while (unanswered > 0) {
+        val any = ANY_ADDRESS.toByte()
+        // An answer from any address is accepted at the universal one, and its own late answer has another address
+        if (previous[0] == tx[0] || previous[0] == any || tx[0] == any) while (unanswered > 0) {
             withTimeoutOrNull(2L * device.timeoutMs) { incoming.receive() } ?: break
             var chunks = MAX_FRAME
             while (chunks-- > 0 && withTimeoutOrNull(silenceMs(device.baudRate)) { incoming.receive() } != null) { /* rest of it */ }

@@ -28,7 +28,8 @@ class StorageTest {
     @Test fun acceptsValuesAtTheLimits() {
         assertNull(check())
         assertNull(invalidItem(Backup(emptyList(), emptyList())))
-        assertNull(check(device.copy(slaveId = 247, baudRate = 300, parity = 2, stopBits = 2, timeoutMs = 50, retries = 0)))
+        assertNull(check(device.copy(slaveId = 255, baudRate = 300, parity = 2, stopBits = 2, timeoutMs = 50, retries = 0)))
+        assertNull(check(device.copy(slaveId = 0)))
         assertNull(check(device.copy(baudRate = 1_000_000, timeoutMs = 60_000, retries = 10)))
         assertNull(check(m = macro.copy(deviceId = null, repeat = 0, intervalMs = 0)))
         assertNull(check(m = macro.copy(repeat = 1_000_000, intervalMs = 86_400_000)))
@@ -36,7 +37,7 @@ class StorageTest {
 
     @Test fun refusesWrongDevices() {
         val wrong = listOf(
-            device.copy(id = " "), device.copy(slaveId = 0), device.copy(slaveId = 248), device.copy(baudRate = 299), device.copy(baudRate = 1_000_001),
+            device.copy(id = " "), device.copy(slaveId = -1), device.copy(slaveId = 256), device.copy(baudRate = 299), device.copy(baudRate = 1_000_001),
             device.copy(parity = -1), device.copy(parity = 3), device.copy(stopBits = 0), device.copy(stopBits = 3),
             device.copy(timeoutMs = 49), device.copy(timeoutMs = 60_001), device.copy(retries = -1), device.copy(retries = 11),
             device.copy(attachments = listOf(Attachment("../a.jpg"))), device.copy(attachments = listOf(Attachment("a.exe"))), device.copy(attachments = listOf(Attachment("")))

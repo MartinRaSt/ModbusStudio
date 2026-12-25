@@ -12,7 +12,7 @@
     <string name="device_delete_title">Delete this device?</string>
     <string name="device_delete_text">The device “%1$s” will be deleted together with its photos, documents and macros (number of macros: %2$d). Its communication logs stay. This cannot be undone.</string>
     <string name="device_name">Name</string>
-    <string name="device_address">Device address (1 to 247)</string>
+    <string name="device_address">Device address (0 to 255)</string>
     <string name="device_baud">Communication speed (Bd)</string>
     <string name="device_baud_own">other speed</string>
     <string name="device_baud_own_label">Other speed (300 to 1000000)</string>
@@ -33,7 +33,11 @@
     <string name="device_echo">Ignore echo. Turn this on only if the converter returns the bytes that were sent.</string>
     <string name="device_note">Note</string>
     <string name="device_error_name">Enter a name for the device.</string>
-    <string name="device_error_address">The address must be a whole number from 1 to 247.</string>
+    <string name="device_error_address">The address must be a whole number from 0 to 255.</string>
+    <string name="device_address_help">1 to 247: one device, the usual choice. 0: all devices, only for writing. 254: any single device, if its manufacturer supports it.</string>
+    <string name="device_address_all">Address 0 means all devices at once. It can only be used for writing and no device confirms it.</string>
+    <string name="device_address_any">With some manufacturers a device answers at address 254 whatever its own address is. Only one device may be connected.</string>
+    <string name="device_address_reserved">Addresses 248 to 255 are reserved in the Modbus standard. Use them only if the manual of the device says so.</string>
     <string name="device_error_baud">The speed must be a whole number from 300 to 1000000.</string>
     <string name="device_error_choice">Choose one of the options.</string>
     <string name="device_error_timeout">The time must be a whole number from 50 to 60000.</string>

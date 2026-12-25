@@ -302,6 +302,7 @@ fun inputErrorText(error: InputError): Int = when (error) {
     InputError.FRAME_TOO_LONG -> R.string.input_too_long
     InputError.CRC_MISMATCH -> R.string.input_crc
     InputError.BAD_SLAVE -> R.string.input_slave
+    InputError.BROADCAST_READ -> R.string.input_broadcast_read
     InputError.BAD_ADDRESS -> R.string.input_address
     InputError.BAD_NOTATION -> R.string.input_notation
     InputError.BAD_COUNT -> R.string.input_count

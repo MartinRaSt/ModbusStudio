@@ -70,6 +70,15 @@ class UsbTransportTest {
     }
 
     @Test
+    fun lateAnswerIsNotTakenAtTheUniversalAddress() = runBlocking {
+        onWrite = { tx -> thread { Thread.sleep(260); received.put(answer(tx)) } }
+        assertEquals("", transport.transceive(read(100), device, false).toHex())
+        val any = ModbusCodec.buildFc03Holding(ANY_ADDRESS, 200, 1)
+        val rx = transport.transceive(any, device, false)
+        assertEquals(true, rx.isEmpty() || rx.contentEquals(answer(any)))
+    }
+
+    @Test
     fun lateAnswerIsNotTakenForAnotherAddress() = runBlocking {
         onWrite = { tx -> thread { Thread.sleep(260); received.put(answer(tx)) } }
         for (address in listOf(100, 200, 300)) {

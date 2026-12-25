@@ -6,6 +6,7 @@ import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.SmtpConfig
+import cz.radvansky.modbusstudio.protocol.SLAVE_IDS
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -63,7 +64,7 @@ fun invalidItem(backup: Backup): String? {
     val deviceIds = HashSet<String>()
     val macroIds = HashSet<String>()
     return backup.devices.find { d ->
-        d.id.isBlank() || !deviceIds.add(d.id) || d.slaveId !in 1..247 || d.baudRate !in 300..1_000_000 || d.parity !in 0..2 ||
+        d.id.isBlank() || !deviceIds.add(d.id) || d.slaveId !in SLAVE_IDS || d.baudRate !in 300..1_000_000 || d.parity !in 0..2 ||
             d.stopBits !in 1..2 || d.timeoutMs !in 50..60_000 || d.retries !in 0..10 ||
             // The names become paths
             d.attachments.any { !ATTACHMENT_NAME.matches(it.file) }

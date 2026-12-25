@@ -27,6 +27,9 @@ import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.model.Attachment
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.WordOrder
+import cz.radvansky.modbusstudio.protocol.ANY_ADDRESS
+import cz.radvansky.modbusstudio.protocol.BROADCAST
+import cz.radvansky.modbusstudio.protocol.SLAVE_IDS
 import java.util.UUID
 
 private val BAUD_RATES = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 128000, 230400, 250000, 256000, 460800, 500000, 576000, 921600, 1000000)
@@ -155,7 +158,7 @@ private fun DeviceEditor(vm: StudioViewModel, device: DeviceProfile?, onClose: (
     var adding by remember { mutableStateOf(false) }
     var saveTried by rememberSaveable { mutableStateOf(false) }
 
-    val addressValue = numberIn(address, 1..247)
+    val addressValue = numberIn(address, SLAVE_IDS)
     val baudValue = if (baud == OWN_BAUD) numberIn(ownBaud, 300..1_000_000) else baud
     val timeoutValue = numberIn(timeout, 50..60_000)
     val retriesValue = numberIn(retries, 0..10)
@@ -180,6 +183,12 @@ private fun DeviceEditor(vm: StudioViewModel, device: DeviceProfile?, onClose: (
                 stringResource(R.string.device_address), address, { address = it }, numeric = true,
                 error = if (addressValue == null && (saveTried || address.isNotEmpty())) stringResource(R.string.device_error_address) else null
             )
+            when (addressValue) {
+                BROADCAST -> Text(stringResource(R.string.device_address_all))
+                ANY_ADDRESS -> Text(stringResource(R.string.device_address_any))
+                in 248..255 -> Text(stringResource(R.string.device_address_reserved))
+                else -> Text(stringResource(R.string.device_address_help))
+            }
             Choice(
                 stringResource(R.string.device_baud),
                 BAUD_RATES.map { it to it.toString() } + (OWN_BAUD to stringResource(R.string.device_baud_own)), baud, { baud = it }

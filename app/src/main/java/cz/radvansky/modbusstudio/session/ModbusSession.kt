@@ -16,6 +16,9 @@ class CommEvent(
 
 private val FINAL_ERRORS = setOf(ModbusError.EXCEPTION, ModbusError.UNSUPPORTED_SETTINGS, ModbusError.DISCONNECTED)
 
+// Time for the devices to carry out a broadcast, 100 to 200 ms in the standard
+private const val BROADCAST_PAUSE_MS = 200
+
 /** The only owner of the connection: one request at a time, everything is reported to [record]. */
 class ModbusSession(private val record: suspend (CommEvent) -> Unit) {
     private val bus = Mutex()
@@ -43,13 +46,16 @@ class ModbusSession(private val record: suspend (CommEvent) -> Unit) {
         }
         log(Direction.TX, tx)
         var rx = ByteArray(0)
+        val broadcast = tx[0].toInt() == BROADCAST
+        // Reads and exact bytes are for non-standard devices, which may answer
+        val noAnswer = broadcast && !exact && isWrite(tx)
+        val waiting = if (noAnswer) device.copy(timeoutMs = minOf(device.timeoutMs, BROADCAST_PAUSE_MS)) else device
         try {
             rx = try {
-                link.transceive(tx, device, exact)
+                link.transceive(tx, waiting, exact)
             } catch (e: IllegalArgumentException) {
                 throw ModbusException(ModbusError.UNSUPPORTED_SETTINGS)
             }
-            val broadcast = tx[0].toInt() == 0
             if (rx.isEmpty() && broadcast) return rx
             if (exact) { if (rx.isEmpty()) throw ModbusException(ModbusError.NO_RESPONSE) } else checkResponse(tx, rx)
             log(Direction.RX, rx)

@@ -95,6 +95,13 @@ Everything is copied to the app, so the originals can be deleted. The list of de
 small; touch it to see all of them enlarged. **Documents** opens a document or their list. Zoom photos and
 PDF pages with two fingers, move with one.
 
+## Special addresses
+
+- **0**: all devices at once. Only for writing; no device confirms it.
+- **254**: with some manufacturers a device answers here whatever its own address is. Connect only one device.
+  **Test the connection** then shows its own address, if the device answers with it.
+- **248 to 255**: reserved in the Modbus standard, use them only if the manual of the device says so.
+
 ## Finding a device
 
 On **Devices**, **Test the connection** asks the selected device for one register. **Search for devices**

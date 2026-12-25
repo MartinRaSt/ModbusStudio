@@ -4,7 +4,9 @@ A macro is a text with one command per line. Empty lines and lines starting with
 skipped. Upper and lower case do not matter. The form in the app writes these lines for you.
 
 The whole script is checked before the run, so a mistake stops the macro before anything is
-sent. `id` is a slave ID from 1 to 247, or `@` for the address of the selected device.
+sent. `id` is a slave ID from 0 to 255, or `@` for the address of the selected device.
+ID 0 means all devices: only writes are allowed and `OK` then means sent, not confirmed. At ID 254 an answer from any
+address is accepted.
 Addresses are sent as written, from 0, decimal or hexadecimal (`0x0FA0`). A register numbered from 1,
 as with Base Addr 1 in QModMaster, is written here one lower; the form converts it for you.
 

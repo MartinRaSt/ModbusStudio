@@ -7,6 +7,7 @@ import cz.radvansky.modbusstudio.protocol.CommandForm
 import cz.radvansky.modbusstudio.protocol.CountUnit
 import cz.radvansky.modbusstudio.protocol.InputError
 import cz.radvansky.modbusstudio.protocol.InputException
+import cz.radvansky.modbusstudio.protocol.SLAVE_IDS
 import cz.radvansky.modbusstudio.protocol.ValueConverter
 import cz.radvansky.modbusstudio.protocol.byteSize
 import cz.radvansky.modbusstudio.protocol.isWrite
@@ -93,7 +94,7 @@ private fun parseLine(text: String): MacroCommand {
         "WRITE_REGS" -> 16
         else -> fail(InputError.UNKNOWN_COMMAND)
     }
-    val slave = arg(1).let { if (it == "@") null else it.toIntOrNull()?.takeIf { n -> n in 1..247 } ?: fail(InputError.BAD_SLAVE) }
+    val slave = arg(1).let { if (it == "@") null else it.toIntOrNull()?.takeIf { n -> n in SLAVE_IDS } ?: fail(InputError.BAD_SLAVE) }
     val base = CommandForm(function, arg(2))
     val command = when (function) {
         1, 2 -> {

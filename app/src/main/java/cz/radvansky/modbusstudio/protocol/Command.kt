@@ -6,7 +6,7 @@ import cz.radvansky.modbusstudio.model.WordOrder
 
 enum class InputError {
     EMPTY, BAD_HEX, FRAME_TOO_SHORT, FRAME_TOO_LONG, CRC_MISMATCH,
-    BAD_SLAVE, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE, ODD_BYTES,
+    BAD_SLAVE, BROADCAST_READ, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE, ODD_BYTES,
     EMPTY_SCRIPT, UNKNOWN_COMMAND, MISSING_PARAMETER, TOO_MANY_PARAMETERS, BAD_TYPE, BAD_EXPRESSION
 }
 
@@ -15,6 +15,12 @@ class InputException(val error: InputError) : IllegalArgumentException(error.nam
 private fun fail(error: InputError): Nothing = throw InputException(error)
 
 const val MAX_FRAME = 256
+/** All devices carry out the command and none answers. */
+const val BROADCAST = 0
+/** Not in the standard: with some manufacturers a device answers here whatever its own address is. */
+const val ANY_ADDRESS = 254
+/** The standard reserves 248 to 255, but some devices use them. */
+val SLAVE_IDS = 0..255
 val WRITE_FUNCTIONS = setOf(0x05, 0x06, 0x0F, 0x10, 0x16, 0x17)
 
 fun isWrite(frame: ByteArray): Boolean = frame.size > 1 && (frame[1].toInt() and 0xFF) in WRITE_FUNCTIONS
@@ -77,7 +83,8 @@ data class CommandForm(
     val isRead get() = function in 0x01..0x04
 
     fun build(slaveId: Int, order: WordOrder): BuiltCommand {
-        if (slaveId !in 1..247) fail(InputError.BAD_SLAVE)
+        if (slaveId !in SLAVE_IDS) fail(InputError.BAD_SLAVE)
+        if (slaveId == BROADCAST && isRead) fail(InputError.BROADCAST_READ)
         val addr = startAddress()
         if (isRead) {
             val range = readRange(addr)

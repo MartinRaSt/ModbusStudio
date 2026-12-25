@@ -78,6 +78,24 @@ class ModbusSessionTest {
     }
 
     @Test
+    fun universalAddressIsAnsweredWithTheOwnOne() = runBlocking {
+        session.transport = SimulatedTransport()
+        val own = device.copy(slaveId = 5)
+        assertEquals(5, session.exchange(ModbusCodec.buildFc06WriteReg(ANY_ADDRESS, 3, 42), own)[0].toInt())
+        assertEquals(5, session.exchange(ModbusCodec.buildFc03Holding(ANY_ADDRESS, 3, 1), own)[0].toInt())
+        assertEquals(listOf(42), events.last().info!!.values)
+    }
+
+    @Test
+    fun broadcastIsCarriedOutWithoutAnAnswer() = runBlocking {
+        session.transport = SimulatedTransport()
+        assertEquals(0, session.exchange(ModbusCodec.buildFc06WriteReg(BROADCAST, 3, 42), device).size)
+        assertEquals(listOf(Direction.TX), events.map { it.direction })
+        session.exchange(ModbusCodec.buildFc03Holding(1, 3, 1), device)
+        assertEquals(listOf(42), events.last().info!!.values)
+    }
+
+    @Test
     fun missingConnectionIsReported() {
         assertEquals(ModbusError.DISCONNECTED, failure(read))
     }
