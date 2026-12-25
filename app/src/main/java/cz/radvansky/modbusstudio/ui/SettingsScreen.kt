@@ -89,6 +89,7 @@ private fun AppearanceSection(vm: StudioViewModel) = Section(stringResource(R.st
     Choice(
         stringResource(R.string.settings_text_size),
         listOf(
+            TextSize.SYSTEM to stringResource(R.string.settings_theme_system),
             TextSize.LARGE to stringResource(R.string.settings_text_large),
             TextSize.LARGER to stringResource(R.string.settings_text_larger),
             TextSize.LARGEST to stringResource(R.string.settings_text_largest)
@@ -301,36 +302,44 @@ private fun MailSection(vm: StudioViewModel) {
     var from by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.fromAddress) }
     var to by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.toAddress) }
 
+    var direct by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.direct) }
+
     val portValue = port.trim().toIntOrNull()?.takeIf { it in 1..65535 }
-    val edited = portValue?.let { SmtpConfig(host.trim(), it, username.trim(), password, from.trim(), to.trim(), startTls) }
+    // The mail app does not need the port, so a wrong one that is not shown must not stop the saving
+    val edited = (portValue ?: vm.smtp.port.takeIf { !direct })?.let { SmtpConfig(host.trim(), it, username.trim(), password, from.trim(), to.trim(), startTls, direct) }
 
     Section(stringResource(R.string.settings_mail)) {
-        Text(stringResource(R.string.settings_mail_help))
-        BigField(stringResource(R.string.settings_mail_to), to, { to = it })
-        BigField(stringResource(R.string.settings_mail_from), from, { from = it })
-        BigField(stringResource(R.string.settings_mail_host), host, { host = it })
-        BigField(
-            stringResource(R.string.settings_mail_port), port, { port = it }, numeric = true,
-            error = if (portValue == null) stringResource(R.string.settings_mail_port_error) else null
-        )
         Choice(
-            stringResource(R.string.settings_mail_security),
-            listOf(true to stringResource(R.string.settings_mail_starttls), false to stringResource(R.string.settings_mail_ssl)), startTls, { startTls = it }
+            stringResource(R.string.mail_way), listOf(false to stringResource(R.string.mail_app), true to stringResource(R.string.mail_direct)), direct, { direct = it }
         )
-        BigField(stringResource(R.string.settings_mail_user), username, { username = it })
-        Column {
-            Text(stringResource(R.string.settings_mail_password), style = MaterialTheme.typography.labelLarge)
-            OutlinedTextField(
-                password, { password = it }, Modifier.fillMaxWidth().heightIn(min = 64.dp), singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+        Text(stringResource(if (direct) R.string.settings_mail_help else R.string.mail_app_help))
+        BigField(stringResource(R.string.settings_mail_to), to, { to = it })
+        if (direct) {
+            BigField(stringResource(R.string.settings_mail_from), from, { from = it })
+            BigField(stringResource(R.string.settings_mail_host), host, { host = it })
+            BigField(
+                stringResource(R.string.settings_mail_port), port, { port = it }, numeric = true,
+                error = if (portValue == null) stringResource(R.string.settings_mail_port_error) else null
             )
+            Choice(
+                stringResource(R.string.settings_mail_security),
+                listOf(true to stringResource(R.string.settings_mail_starttls), false to stringResource(R.string.settings_mail_ssl)), startTls, { startTls = it }
+            )
+            BigField(stringResource(R.string.settings_mail_user), username, { username = it })
+            Column {
+                Text(stringResource(R.string.settings_mail_password), style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(
+                    password, { password = it }, Modifier.fillMaxWidth().heightIn(min = 64.dp), singleLine = true,
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                )
+            }
+            BigSwitch(stringResource(R.string.settings_mail_show_password), showPassword, { showPassword = it })
+            if (vm.repo.smtpPasswordLost && vm.smtp.password.isEmpty()) {
+                Text(stringResource(R.string.settings_mail_password_lost), color = MaterialTheme.colorScheme.error)
+            }
+            Text(stringResource(R.string.settings_mail_password_warning))
         }
-        BigSwitch(stringResource(R.string.settings_mail_show_password), showPassword, { showPassword = it })
-        if (vm.repo.smtpPasswordLost && vm.smtp.password.isEmpty()) {
-            Text(stringResource(R.string.settings_mail_password_lost), color = MaterialTheme.colorScheme.error)
-        }
-        Text(stringResource(R.string.settings_mail_password_warning))
         if (edited != vm.smtp) Text(stringResource(R.string.settings_mail_unsaved))
         BigButton(stringResource(R.string.settings_mail_save), {
             if (edited != null) {

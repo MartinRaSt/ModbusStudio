@@ -3,6 +3,7 @@ package cz.radvansky.modbusstudio.mail
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import cz.radvansky.modbusstudio.model.SmtpConfig
 import kotlinx.coroutines.Dispatchers
@@ -17,10 +18,23 @@ import javax.mail.internet.MimeMultipart
 
 object MailExporter {
 
-    fun shareWithClient(context: Context, attachment: File, subject: String, body: String, to: String = "") {
+    /** Offers all apps that can take the file. */
+    fun share(context: Context, attachment: File, subject: String, body: String, to: String) =
+        context.startActivity(Intent.createChooser(message(context, attachment, subject, body, to), null))
+
+    /** Opens a new message in the mail app, the user sends it there. Throws ActivityNotFoundException when there is no mail app. */
+    fun openMailApp(context: Context, attachment: File, subject: String, body: String, to: String) =
+        context.startActivity(message(context, attachment, subject, body, to).apply {
+            // With a type Android would find no app for mailto:, the mail app asks for the type of the file itself
+            type = null
+            // Only mail apps accept mailto:, which itself cannot carry an attachment
+            selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        })
+
+    private fun message(context: Context, attachment: File, subject: String, body: String, to: String): Intent {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", attachment)
         val mime = if (attachment.extension.equals("png", true)) "image/png" else "text/csv"
-        val intent = Intent(Intent.ACTION_SEND).apply {
+        return Intent(Intent.ACTION_SEND).apply {
             type = mime
             if (to.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(to))
             putExtra(Intent.EXTRA_SUBJECT, subject)
@@ -28,7 +42,6 @@ object MailExporter {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, null))
     }
 
     suspend fun sendViaSmtp(cfg: SmtpConfig, attachment: File, subject: String, body: String): Result<Unit> =

@@ -230,8 +230,8 @@ private fun ShareSection(vm: StudioViewModel, run: ValueRun, picture: GraphicsLa
     val subject = stringResource(R.string.values_subject, run.name)
     val file = vm.valuesFile
 
-    fun send(file: File, useSmtp: Boolean) {
-        if (activity != null) vm.sendFile(activity, file, useSmtp, subject)
+    fun share(file: File) {
+        if (activity != null) vm.shareFile(activity, file, subject)
     }
 
     fun sharePicture(layer: GraphicsLayer) {
@@ -239,7 +239,7 @@ private fun ShareSection(vm: StudioViewModel, run: ValueRun, picture: GraphicsLa
             try {
                 val bitmap = layer.toImageBitmap().asAndroidBitmap()
                 val name = (if (run.simulated) "simulation_" else "") + "chart_" + time(System.currentTimeMillis(), "yyyyMMdd_HHmmss") + ".png"
-                send(withContext(Dispatchers.IO) { savePicture(bitmap, File(vm.repo.shotsDir, name)) }, false)
+                share(withContext(Dispatchers.IO) { savePicture(bitmap, File(vm.repo.shotsDir, name)) })
             } catch (e: IOException) {
                 vm.message = UiText(R.string.values_picture_error, e.message ?: e.javaClass.simpleName, isError = true)
             }
@@ -248,12 +248,7 @@ private fun ShareSection(vm: StudioViewModel, run: ValueRun, picture: GraphicsLa
 
     if (run.series.isEmpty()) Text(stringResource(R.string.values_no_file))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BigOutlinedButton(stringResource(R.string.values_share), { file?.let { send(it, false) } }, enabled = file != null)
-        BigOutlinedButton(stringResource(R.string.values_mail), {
-            if (vm.smtp.host.isBlank() || vm.smtp.toAddress.isBlank()) vm.message = UiText(R.string.values_mail_missing, isError = true)
-            else if (vm.repo.smtpPasswordLost) vm.message = UiText(R.string.settings_mail_password_lost, isError = true)
-            else file?.let { send(it, true) }
-        }, enabled = file != null && vm.message?.id != R.string.message_sending)
+        SendButtons(vm, file, subject)
         BigOutlinedButton(stringResource(R.string.values_picture), { picture?.let(::sharePicture) }, enabled = picture != null)
     }
 }

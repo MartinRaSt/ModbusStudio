@@ -1,7 +1,6 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/ui/LogsScreen.kt
 package cz.radvansky.modbusstudio.ui
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.print.PrintAttributes
@@ -105,8 +104,6 @@ private fun LogDetail(vm: StudioViewModel, data: DataViewModel, log: LogInfo, on
     val skippedText = text?.getOrNull()?.takeIf { it.skipped > 0 }?.let { stringResource(R.string.logs_skipped, it.lines.size, it.skipped) }
     BackHandler(onBack = onClose)
 
-    fun send(useSmtp: Boolean) { (context as? Activity)?.let { vm.sendFile(it, file, useSmtp, subject) } }
-
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge)
         FlowFields {
@@ -114,12 +111,7 @@ private fun LogDetail(vm: StudioViewModel, data: DataViewModel, log: LogInfo, on
             BigOutlinedButton(stringResource(R.string.logs_print), {
                 text?.getOrNull()?.let { page = printText(context, title, listOfNotNull(skippedText) + it.lines.map(::plainLine)) { vm.message = UiText(R.string.logs_print_failed, isError = true) } }
             }, enabled = text?.isSuccess == true)
-            BigOutlinedButton(stringResource(R.string.settings_log_mail), {
-                if (vm.smtp.host.isBlank() || vm.smtp.toAddress.isBlank()) vm.message = UiText(R.string.values_mail_missing, isError = true)
-                else if (vm.repo.smtpPasswordLost) vm.message = UiText(R.string.settings_mail_password_lost, isError = true)
-                else send(true)
-            }, enabled = vm.message?.id != R.string.message_sending)
-            BigOutlinedButton(stringResource(R.string.settings_log_share), { send(false) })
+            SendButtons(vm, file, subject)
             BigOutlinedButton(stringResource(R.string.logs_save), {
                 try {
                     save.launch(file.name)

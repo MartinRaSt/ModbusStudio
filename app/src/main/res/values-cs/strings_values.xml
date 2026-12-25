@@ -33,8 +33,6 @@
     <string name="values_time">Čas</string>
     <string name="values_share_title">Uložit a poslat</string>
     <string name="values_no_file">Toto makro nečte žádná čísla, proto není k dispozici soubor s hodnotami ani graf.</string>
-    <string name="values_share">Sdílet hodnoty (CSV)</string>
-    <string name="values_mail">Poslat hodnoty e-mailem</string>
     <string name="values_picture">Sdílet graf jako obrázek</string>
     <string name="values_subject">Hodnoty Modbus: %1$s</string>
     <string name="values_mail_missing">E-mail ještě není nastavený. Otevřete obrazovku Nastavení a vyplňte server a adresu „Komu“.</string>

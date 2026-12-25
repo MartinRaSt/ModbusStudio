@@ -101,6 +101,12 @@ On **Devices**, **Test the connection** asks the selected device for one registe
 tries addresses 1 to 247 with the speed and parity of the selected device; over the network it waits for each as long
 as the timeout of the device says. Only reads are sent.
 
+## E-mail
+
+Choose once in **Settings**, section **E-mail**, how to send and to whom. **Send by e-mail** at logs and values then
+uses it. The mail app of the tablet, for example Gmail, opens a prepared message with the file; check it and send
+it there. A server (SMTP) sends the file at once. **Share** offers all other apps.
+
 ## About
 
 **About** in the menu shows the version of the app and of the database, and where the database,

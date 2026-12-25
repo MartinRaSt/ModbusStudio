@@ -1,6 +1,8 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/ui/Components.kt
 package cz.radvansky.modbusstudio.ui
 
+import java.io.File
+import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -180,6 +182,14 @@ fun Section(title: String, modifier: Modifier = Modifier, content: @Composable C
             content()
         }
     }
+}
+
+/** How to e-mail is chosen once in the settings. */
+@Composable
+fun SendButtons(vm: StudioViewModel, file: File?, subject: String) {
+    val activity = LocalContext.current as? Activity
+    BigOutlinedButton(stringResource(R.string.mail_send), { if (activity != null && file != null) vm.mailFile(activity, file, subject) }, enabled = file != null && vm.message?.id != R.string.message_sending)
+    BigOutlinedButton(stringResource(R.string.share), { if (activity != null && file != null) vm.shareFile(activity, file, subject) }, enabled = file != null)
 }
 
 @Composable

@@ -44,5 +44,7 @@ data class SmtpConfig(
     val password: String = "",
     val fromAddress: String = "",
     val toAddress: String = "",
-    val useStartTls: Boolean = true
+    val useStartTls: Boolean = true,
+    /** False opens the mail app of the tablet, which needs only [toAddress]. */
+    val direct: Boolean = false
 )

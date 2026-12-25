@@ -58,8 +58,6 @@
     <string name="settings_theme_system">same as the tablet</string>
     <string name="settings_theme_light">light background</string>
     <string name="settings_theme_dark">dark background</string>
-    <string name="settings_log_share">Share the log</string>
-    <string name="settings_log_mail">Send the log by e-mail</string>
     <string name="settings_log_size">Number of files: %1$d, total size: %2$s</string>
     <string name="settings_data">Data and export</string>
     <string name="settings_data_logs">Communication logs are stored in this folder:\n%1$s</string>
@@ -107,7 +105,7 @@
     <string name="settings_restore_invalid">The backup cannot be used, because “%1$s” contains a wrong value. Nothing was changed.</string>
     <string name="settings_restore_too_big">The file is too big to be a backup from this app. Nothing was changed.</string>
     <string name="settings_mail">E-mail</string>
-    <string name="settings_mail_help">Needed only for the button “Send the log by e-mail”. Your e-mail provider can tell you the server, port and security.</string>
+    <string name="settings_mail_help">Your e-mail provider can tell you the server, port and security.</string>
     <string name="settings_mail_subject">Modbus log %1$s</string>
     <string name="settings_mail_to">Send to (e-mail address)</string>
     <string name="settings_mail_from">Send from (your e-mail address)</string>
@@ -174,4 +172,11 @@
     <string name="logs_saved">The copy was saved.</string>
     <string name="logs_save_failed">The copy could not be saved.</string>
     <string name="logs_skipped">The log is long. The newest %1$d lines are shown, %2$d older ones are only in the file.</string>
+    <string name="mail_app">mail app in the tablet (Gmail and others)</string>
+    <string name="mail_direct">directly through a server (SMTP)</string>
+    <string name="mail_no_app">There is no mail app on this tablet, or it has no account. Choose sending through a server (SMTP) in Settings.</string>
+    <string name="mail_way">How to send</string>
+    <string name="mail_app_help">A prepared message with the file opens in the mail app. Check it and send it there.</string>
+    <string name="mail_send">Send by e-mail</string>
+    <string name="share">Share</string>
 </resources>

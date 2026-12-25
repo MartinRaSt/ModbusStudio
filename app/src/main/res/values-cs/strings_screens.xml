@@ -58,8 +58,6 @@
     <string name="settings_theme_system">stejné jako v tabletu</string>
     <string name="settings_theme_light">světlé pozadí</string>
     <string name="settings_theme_dark">tmavé pozadí</string>
-    <string name="settings_log_share">Sdílet záznam</string>
-    <string name="settings_log_mail">Odeslat záznam e-mailem</string>
     <string name="settings_log_size">Počet souborů: %1$d, celková velikost: %2$s</string>
     <string name="settings_data">Data a export</string>
     <string name="settings_data_logs">Záznamy komunikace jsou uloženy v této složce:\n%1$s</string>
@@ -107,7 +105,7 @@
     <string name="settings_restore_invalid">Zálohu nelze použít, protože položka „%1$s“ obsahuje chybnou hodnotu. Nic se nezměnilo.</string>
     <string name="settings_restore_too_big">Soubor je příliš velký, než aby to byla záloha z této aplikace. Nic se nezměnilo.</string>
     <string name="settings_mail">E-mail</string>
-    <string name="settings_mail_help">Je potřeba jen pro tlačítko „Odeslat záznam e-mailem“. Server, port a zabezpečení vám sdělí poskytovatel e-mailu.</string>
+    <string name="settings_mail_help">Server, port a zabezpečení vám sdělí poskytovatel e-mailu.</string>
     <string name="settings_mail_subject">Záznam Modbus %1$s</string>
     <string name="settings_mail_to">Komu (e-mailová adresa)</string>
     <string name="settings_mail_from">Od koho (vaše e-mailová adresa)</string>
@@ -174,4 +172,11 @@
     <string name="logs_saved">Kopie je uložená.</string>
     <string name="logs_save_failed">Kopii se nepodařilo uložit.</string>
     <string name="logs_skipped">Záznam je dlouhý. Zobrazeno je nejnovějších řádků: %1$d, starší jsou jen v souboru: %2$d.</string>
+    <string name="mail_app">poštovní aplikací v tabletu (Gmail a další)</string>
+    <string name="mail_direct">přímo přes server (SMTP)</string>
+    <string name="mail_no_app">V tabletu není poštovní aplikace nebo v ní chybí účet. V Nastavení zvolte odeslání přes server (SMTP).</string>
+    <string name="mail_way">Jak odesílat</string>
+    <string name="mail_app_help">V poštovní aplikaci se otevře připravená zpráva se souborem. Tam ji zkontrolujte a odešlete.</string>
+    <string name="mail_send">Odeslat e-mailem</string>
+    <string name="share">Sdílet</string>
 </resources>

@@ -4,7 +4,8 @@ package cz.radvansky.modbusstudio.storage
 import android.content.Context
 import androidx.core.content.edit
 
-enum class TextSize(val scale: Float) { LARGE(1f), LARGER(1.2f), LARGEST(1.45f) }
+/** The texts are made for LARGE, 20 sp; SYSTEM is the usual 16 sp of other apps. All follow the text size of the tablet. */
+enum class TextSize(val scale: Float) { SYSTEM(0.8f), LARGE(1f), LARGER(1.2f), LARGEST(1.45f) }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class AppSettings(

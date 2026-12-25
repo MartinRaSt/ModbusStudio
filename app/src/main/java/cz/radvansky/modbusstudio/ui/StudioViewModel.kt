@@ -3,6 +3,7 @@ package cz.radvansky.modbusstudio.ui
 
 import android.app.Activity
 import android.app.Application
+import android.content.ActivityNotFoundException
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -402,8 +403,17 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         settingsStore.save(s)
     }
 
-    fun sendFile(activity: Activity, file: File, useSmtp: Boolean, subject: String) {
-        if (!useSmtp) return MailExporter.shareWithClient(activity, file, subject, file.name, smtp.toAddress)
+    fun shareFile(activity: Activity, file: File, subject: String) = MailExporter.share(activity, file, subject, file.name, smtp.toAddress)
+
+    /** In the way chosen in the settings. */
+    fun mailFile(activity: Activity, file: File, subject: String) {
+        if (!smtp.direct) return try {
+            MailExporter.openMailApp(activity, file, subject, file.name, smtp.toAddress)
+        } catch (_: ActivityNotFoundException) {
+            showError(R.string.mail_no_app)
+        }
+        if (smtp.host.isBlank() || smtp.toAddress.isBlank()) return showError(R.string.values_mail_missing)
+        if (repo.smtpPasswordLost) return showError(R.string.settings_mail_password_lost)
         message = UiText(R.string.message_sending)
         viewModelScope.launch {
             message = MailExporter.sendViaSmtp(smtp, file, subject, file.name).fold(

@@ -71,12 +71,14 @@ fun settingsFromJson(o: JSONObject) = AppSettings(
 /** Without the password. */
 fun smtpToJson(cfg: SmtpConfig) = JSONObject().apply {
     put("host", cfg.host); put("port", cfg.port); put("username", cfg.username); put("fromAddress", cfg.fromAddress)
-    put("toAddress", cfg.toAddress); put("useStartTls", cfg.useStartTls)
+    put("toAddress", cfg.toAddress); put("useStartTls", cfg.useStartTls); put("direct", cfg.direct)
 }
 
 fun smtpFromJson(o: JSONObject, password: String = "") = SmtpConfig(
     host = o.optString("host", ""), port = o.optInt("port", 587), username = o.optString("username", ""), password = password,
-    fromAddress = o.optString("fromAddress", ""), toAddress = o.optString("toAddress", ""), useStartTls = o.optBoolean("useStartTls", true)
+    fromAddress = o.optString("fromAddress", ""), toAddress = o.optString("toAddress", ""), useStartTls = o.optBoolean("useStartTls", true),
+    // Before version 1.9 a filled in server was the only way
+    direct = o.optBoolean("direct", o.optString("host", "").isNotBlank())
 )
 
 fun macrosToJson(items: List<MacroDefinition>) = JSONArray().apply {

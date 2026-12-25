@@ -33,8 +33,6 @@
     <string name="values_time">Time</string>
     <string name="values_share_title">Save and send</string>
     <string name="values_no_file">This macro reads no numbers, so there is no file with values and no chart.</string>
-    <string name="values_share">Share values (CSV)</string>
-    <string name="values_mail">Send values by e-mail</string>
     <string name="values_picture">Share chart as picture</string>
     <string name="values_subject">Modbus values: %1$s</string>
     <string name="values_mail_missing">E-mail is not set up yet. Open the Settings screen and fill in the mail server and the “Send to” address.</string>
