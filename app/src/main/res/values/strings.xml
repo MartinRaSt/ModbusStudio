@@ -59,7 +59,7 @@
     <string name="exception_other">unknown reason</string>
     <string name="line_title">Line</string>
     <string name="save_as_macro">Save as macro</string>
-    <string name="save_as_macro_help">It is saved for the selected device and runs once. Repetition and more commands can be set on the Macros screen.</string>
+    <string name="save_as_macro_help">It runs once. Repetition and more commands can be set on the Macros screen.</string>
     <string name="macro_choose">Macro to send</string>
     <string name="log_paused">Paused, new lines are not shown</string>
     <string name="log_no_errors">No errors.</string>
@@ -156,7 +156,10 @@
     <string name="macro_help">Example: READ_HR @ 100 1 INT16 reads 1 register from address 100. The sign @ means the address of the selected device. All commands are described in the documentation on the project page.</string>
     <string name="macro_device_only">Only for the device %1$s</string>
     <string name="macro_global">For all devices</string>
-    <string name="macro_device">For this device</string>
+    <string name="macro_owner">Who is the macro for</string>
+    <string name="macro_show_device">Device</string>
+    <string name="macro_saved_other">The macro was saved for the device %1$s. Choose that device to see it.</string>
+    <string name="macro_none">There is no macro here yet.</string>
     <string name="macro_delete_title">Delete this macro?</string>
     <string name="script_error">Error on line %1$d: %2$s</string>
     <string name="script_empty">The macro has no command.</string>

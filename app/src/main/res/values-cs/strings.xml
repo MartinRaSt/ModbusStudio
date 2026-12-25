@@ -57,7 +57,7 @@
     <string name="exception_other">neznámý důvod</string>
     <string name="line_title">Linka</string>
     <string name="save_as_macro">Uložit jako makro</string>
-    <string name="save_as_macro_help">Uloží se pro vybrané zařízení a proběhne jednou. Opakování a další příkazy nastavíte na obrazovce Makra.</string>
+    <string name="save_as_macro_help">Proběhne jednou. Opakování a další příkazy nastavíte na obrazovce Makra.</string>
     <string name="macro_choose">Makro k odeslání</string>
     <string name="log_paused">Pozastaveno, nové řádky se nezobrazují</string>
     <string name="log_no_errors">Žádné chyby.</string>
@@ -154,7 +154,10 @@
     <string name="macro_help">Příklad: READ_HR @ 100 1 INT16 přečte 1 registr od adresy 100. Znak @ znamená adresu vybraného zařízení. Všechny příkazy popisuje dokumentace na stránce projektu.</string>
     <string name="macro_device_only">Jen pro zařízení %1$s</string>
     <string name="macro_global">Pro všechna zařízení</string>
-    <string name="macro_device">Pro toto zařízení</string>
+    <string name="macro_owner">Pro koho makro je</string>
+    <string name="macro_show_device">Zařízení</string>
+    <string name="macro_saved_other">Makro je uložené pro zařízení %1$s. Uvidíte ho, když to zařízení vyberete.</string>
+    <string name="macro_none">Zatím tu není žádné makro.</string>
     <string name="macro_delete_title">Smazat toto makro?</string>
     <string name="script_error">Chyba na řádku %1$d: %2$s</string>
     <string name="script_empty">Makro neobsahuje žádný příkaz.</string>

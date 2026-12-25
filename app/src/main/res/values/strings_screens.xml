@@ -23,10 +23,10 @@
     <string name="device_parity_unknown">unknown</string>
     <string name="device_stop_bits">Stop bits</string>
     <string name="device_order">Word order</string>
-    <string name="device_order_abcd">normal (ABCD)</string>
-    <string name="device_order_cdab">swapped words (CDAB)</string>
-    <string name="device_order_badc">swapped bytes in words (BADC)</string>
-    <string name="device_order_dcba">all reversed (DCBA)</string>
+    <string name="device_order_abcd">big endian, normal (ABCD)</string>
+    <string name="device_order_cdab">little endian byte swap, swapped words (CDAB)</string>
+    <string name="device_order_badc">big endian byte swap, swapped bytes in words (BADC)</string>
+    <string name="device_order_dcba">little endian, all reversed (DCBA)</string>
     <string name="device_order_help">Large and decimal numbers take up several registers, and each manufacturer may send them in a different order. Start with the normal order. If such numbers make no sense, try another one.</string>
     <string name="device_timeout">How long to wait for an answer, in milliseconds (1000 = 1 second)</string>
     <string name="device_retries">How many times to try again when there is no answer (0 to 10)</string>

@@ -38,7 +38,7 @@ registers (6 bytes) and shows 5 bytes.
 
 A read of more registers returns all whole values, each as its own line in the chart. Values
 longer than one register use the word order of the device: `ABCD` (big endian), `CDAB`
-(registers reversed), `BADC` (bytes swapped), `DCBA` (all bytes reversed).
+(little endian byte swap, registers reversed), `BADC` (big endian byte swap), `DCBA` (little endian).
 
 ## Calculation and the last value
 

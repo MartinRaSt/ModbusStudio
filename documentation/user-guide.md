@@ -62,10 +62,14 @@ Files are shared or e-mailed from **Settings**.
 
 ## Macros
 
-1. On **Macros** press **New macro** and enter a name.
+Each device can have its own macros, and there are macros for all devices. The **Macros** screen shows both
+groups; choose the device at the top. A macro for all devices uses the address of the selected device (`@`).
+
+1. Press **New macro** in the group it should belong to and enter a name.
+   **Who is the macro for** offers all devices and can be changed later.
 2. **Fill in a form** for one command: what to do, the start address, how many and the value type.
    **Write commands** allows more commands, see [macro language](macro-language.md).
-3. Choose how many times to repeat it and how often, and whether it belongs only to this device.
+3. Choose how many times to repeat it and how often.
 4. Press **Run**. A macro that writes asks for confirmation. STOP at the top ends it.
 
 Macros run only while the app is on the screen.

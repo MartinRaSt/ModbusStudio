@@ -29,7 +29,7 @@ import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.WordOrder
 import java.util.UUID
 
-private val BAUD_RATES = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 500000, 1000000)
+private val BAUD_RATES = listOf(1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 128000, 230400, 250000, 256000, 460800, 500000, 576000, 921600, 1000000)
 private const val OWN_BAUD = 0
 
 @StringRes

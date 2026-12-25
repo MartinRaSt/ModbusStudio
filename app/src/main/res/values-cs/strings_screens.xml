@@ -23,10 +23,10 @@
     <string name="device_parity_unknown">neznámá</string>
     <string name="device_stop_bits">Počet stop bitů</string>
     <string name="device_order">Pořadí slov</string>
-    <string name="device_order_abcd">běžné (ABCD)</string>
-    <string name="device_order_cdab">prohozená slova (CDAB)</string>
-    <string name="device_order_badc">prohozené bajty ve slovech (BADC)</string>
-    <string name="device_order_dcba">vše obráceně (DCBA)</string>
+    <string name="device_order_abcd">big endian, běžné (ABCD)</string>
+    <string name="device_order_cdab">little endian byte swap, prohozená slova (CDAB)</string>
+    <string name="device_order_badc">big endian byte swap, prohozené bajty ve slovech (BADC)</string>
+    <string name="device_order_dcba">little endian, vše obráceně (DCBA)</string>
     <string name="device_order_help">Velká a desetinná čísla zabírají více registrů a každý výrobce je může posílat v jiném pořadí. Začněte běžným pořadím. Pokud taková čísla nedávají smysl, zkuste jiné.</string>
     <string name="device_timeout">Jak dlouho čekat na odpověď, v milisekundách (1000 = 1 sekunda)</string>
     <string name="device_retries">Kolikrát to zkusit znovu, když odpověď nepřijde (0 až 10)</string>

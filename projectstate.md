@@ -14,6 +14,7 @@ USB to RS485 converter. Design: [2026-12-23](documentation/2026-12-23-complete-a
 
 ## Done (2026-12-25)
 
+- Version 1.7: macros grouped by device and for all devices, more standard speeds, endian names of word orders
 - Version 1.6: any number of photos and documents (PDF, text) of a device with notes, database version 2
 - Version 1.5: SQLite database with migrations, photo and PDF of a device, complete backup
 - Version 1.4: log always visible, tabs Command and Line, macro from the current command, `SEND_HEX`

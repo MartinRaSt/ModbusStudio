@@ -88,7 +88,7 @@ fun CommunicationScreen(vm: StudioViewModel) {
             val macros = vm.usableMacros
             (macros.find { it.id == macroId } ?: macros.firstOrNull())?.let { macro ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
-                    Dropdown(stringResource(R.string.macro_choose), macros.map { it.id to it.name }, macro.id, { macroId = it }, Modifier.weight(1f))
+                    Dropdown(stringResource(R.string.macro_choose), macros.map { it.id to if (it.deviceId == null) it.name + " (" + stringResource(R.string.macro_global) + ")" else it.name }, macro.id, { macroId = it }, Modifier.weight(1f))
                     BigButton(stringResource(R.string.macro_run), { if (writes(macro.script)) confirmMacro = macro else vm.runMacro(macro) }, enabled = vm.isConnected && !vm.busy)
                 }
             }
@@ -154,24 +154,26 @@ fun CommunicationScreen(vm: StudioViewModel) {
     }
     confirmMacro?.let { m -> ConfirmMacro(m, { vm.runMacro(m) }, { confirmMacro = null }) }
     newMacro?.let { script ->
-        SaveMacroDialog(script, { name -> macroId = vm.saveMacro(null, name, true, script, 1, 1000) }, { newMacro = null })
+        SaveMacroDialog(vm, script, { name, deviceId -> macroId = vm.saveMacro(null, name, deviceId, script, 1, 1000) }, { newMacro = null })
     }
 }
 
 @Composable
-private fun SaveMacroDialog(script: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+private fun SaveMacroDialog(vm: StudioViewModel, script: String, onSave: (name: String, deviceId: String?) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
+    var deviceId by rememberSaveable { mutableStateOf(vm.selectedDevice?.id) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.save_as_macro)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigField(stringResource(R.string.macro_name), name, { name = it })
+                MacroOwner(vm, deviceId) { deviceId = it }
                 Text(script, fontFamily = FontFamily.Monospace)
                 Text(stringResource(R.string.save_as_macro_help))
             }
         },
-        confirmButton = { BigButton(stringResource(R.string.save), { onSave(name.trim()); onDismiss() }, enabled = name.isNotBlank()) },
+        confirmButton = { BigButton(stringResource(R.string.save), { onSave(name.trim(), deviceId); onDismiss() }, enabled = name.isNotBlank()) },
         dismissButton = { BigOutlinedButton(stringResource(R.string.cancel), onDismiss) }
     )
 }

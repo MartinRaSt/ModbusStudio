@@ -107,7 +107,9 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
 
     val selectedDevice: DeviceProfile? get() = devices.find { it.id == selectedDeviceId }
     /** Macros for all devices and for the selected one. */
-    val usableMacros get() = macros.filter { it.deviceId == null || it.deviceId == selectedDeviceId }
+    val deviceMacros get() = macros.filter { it.deviceId == selectedDeviceId }
+    val globalMacros get() = macros.filter { it.deviceId == null }
+    val usableMacros get() = deviceMacros + globalMacros
     val isConnected get() = connection == Connection.CONNECTED || connection == Connection.SIMULATED
 
     /** Commands go, or would go after connecting, over the network. */
@@ -358,9 +360,11 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Returns the id of the macro. */
-    fun saveMacro(id: String?, name: String, deviceScoped: Boolean, script: String, repeat: Int, intervalMs: Long): String {
-        val item = MacroDefinition(id ?: UUID.randomUUID().toString(), name, if (deviceScoped) selectedDeviceId.ifBlank { null } else null, script, repeat, intervalMs)
+    fun saveMacro(id: String?, name: String, deviceId: String?, script: String, repeat: Int, intervalMs: Long): String {
+        val item = MacroDefinition(id ?: UUID.randomUUID().toString(), name, deviceId, script, repeat, intervalMs)
         macros = if (id == null) macros + item else macros.map { if (it.id == id) item else it }
+        // It is not in the list of the selected device, so tell where it went
+        if (deviceId != null && deviceId != selectedDeviceId) devices.find { it.id == deviceId }?.let { message = UiText(R.string.macro_saved_other, it.name) }
         persist { repo.saveMacros(macros) }
         return item.id
     }
