@@ -1,5 +1,8 @@
 # Release and updates
 
+To build and install on a tablet connected by USB, run `install_to_tablet.bat`. The data in the
+tablet stay.
+
 Run `build_release.bat`. It runs the unit tests and creates in `release/`:
 
 - `ModbusStudio-<version>.apk` for direct installation on a tablet

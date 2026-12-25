@@ -9,6 +9,8 @@ import cz.radvansky.modbusstudio.protocol.InputError
 import cz.radvansky.modbusstudio.protocol.InputException
 import cz.radvansky.modbusstudio.protocol.ValueConverter
 import cz.radvansky.modbusstudio.protocol.byteSize
+import cz.radvansky.modbusstudio.protocol.isWrite
+import cz.radvansky.modbusstudio.protocol.prepareRaw
 
 /** [line] is counted from 1. */
 class ScriptException(val line: Int, val error: InputError) : Exception("Line $line: $error")
@@ -19,6 +21,9 @@ sealed interface MacroCommand {
 }
 
 class DelayCommand(override val text: String, val ms: Long) : MacroCommand
+
+/** Bytes typed by the user, the device address is one of them. [exact] sends them without a CRC and does not check the answer. */
+class RawMacroCommand(override val text: String, val frame: ByteArray, val exact: Boolean) : MacroCommand
 
 /**
  * [slave] null means the address of the selected device. [usedBytes] limits the data of a register read.
@@ -55,7 +60,7 @@ fun parseScript(script: String): List<MacroCommand> {
 
 /** False also for a script with a mistake, which cannot run. */
 fun writes(script: String): Boolean = try {
-    parseScript(script).any { it is ModbusCommand && !it.form.isRead }
+    parseScript(script).any { (it is ModbusCommand && !it.form.isRead) || (it is RawMacroCommand && isWrite(it.frame)) }
 } catch (e: ScriptException) {
     false
 }
@@ -71,6 +76,11 @@ private fun parseLine(text: String): MacroCommand {
     if (name == "DELAY") {
         val ms = arg(1).toLongOrNull()?.takeIf { it in 0..MAX_DELAY_MS && parts.size == 2 } ?: fail(InputError.BAD_VALUE)
         return DelayCommand(text, ms)
+    }
+    if (name == "SEND_HEX" || name == "SEND_EXACT") {
+        val exact = name == "SEND_EXACT"
+        arg(1)
+        return RawMacroCommand(text, prepareRaw(text.drop(name.length), exact).frame, exact)
     }
     val function = when (name) {
         "READ_COIL" -> 1

@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
 
 private enum class Screen(@param:StringRes val title: Int) {
-    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), VALUES(R.string.nav_values), COMMUNICATION(R.string.nav_communication), SETTINGS(R.string.nav_settings)
+    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), VALUES(R.string.nav_values), COMMUNICATION(R.string.nav_communication), SETTINGS(R.string.nav_settings),
+    ABOUT(R.string.about_title)
 }
 
 @Composable
@@ -50,6 +51,7 @@ fun StudioScreen(vm: StudioViewModel) {
                     Screen.VALUES -> ValuesScreen(vm)
                     Screen.COMMUNICATION -> CommunicationScreen(vm)
                     Screen.SETTINGS -> SettingsScreen(vm)
+                    Screen.ABOUT -> AboutScreen(vm)
                 } }
             }
         }
@@ -82,7 +84,10 @@ private fun ConnectionBar(vm: StudioViewModel) {
     FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f).widthIn(min = 260.dp)) {
             Text(state, style = MaterialTheme.typography.titleLarge)
-            Text(vm.selectedDevice?.let { stringResource(R.string.bar_device, it.name, it.slaveId, it.baudRate) } ?: stringResource(R.string.error_no_device))
+            Text(vm.selectedDevice?.let {
+                if (vm.usesNetwork) stringResource(R.string.bar_device_network, it.name, it.slaveId, vm.settings.networkHost, vm.settings.networkPort.toString())
+                else stringResource(R.string.bar_device, it.name, it.slaveId, it.baudRate)
+            } ?: stringResource(R.string.error_no_device))
         }
         if (vm.busy) BigButton(stringResource(R.string.stop), vm::stop, danger = true)
         if (vm.isConnected) {

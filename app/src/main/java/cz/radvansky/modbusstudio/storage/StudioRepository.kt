@@ -169,7 +169,7 @@ class StudioRepository(private val context: Context) {
     @Synchronized
     fun appendLog(event: CommEvent) {
         val info = event.info
-        val mode = (if (event.simulated) "SIM " else "") + (info?.let { "FC%02X".format(Locale.US, it.function) } ?: "RAW")
+        val mode = (if (event.simulated) "SIM " else if (event.network) "TCP " else "") + (info?.let { "FC%02X".format(Locale.US, it.function) } ?: "RAW")
         val detail = listOfNotNull(
             event.error?.message,
             info?.let { "slave=${it.slave}" },

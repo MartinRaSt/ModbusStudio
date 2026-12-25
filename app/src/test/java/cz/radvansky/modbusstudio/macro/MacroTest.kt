@@ -83,6 +83,19 @@ class MacroTest {
     }
 
     @Test
+    fun typedBytesAreSentWithOrWithoutCrc() {
+        val results = run("SEND_HEX 07 06 00 01 00 05\nsend_hex 07 03 00 01 00 01").single().results
+        assertEquals(listOf("07 06 00 01 00 05", "07 03 00 01 00 01"), sent)
+        assertTrue(results[1].text.startsWith("07 03 02 00 05"))
+        assertEquals("07 06 00", (parseScript("SEND_EXACT 07 06 00").single() as RawMacroCommand).frame.toHex())
+        assertEquals(listOf(true, false, true), listOf("SEND_HEX 07 06 00 01 00 05", "SEND_HEX 07 03 00 01 00 01", "SEND_EXACT 07 10").map { writes(it) })
+        expect(1, InputError.MISSING_PARAMETER, "SEND_HEX")
+        expect(1, InputError.BAD_HEX, "SEND_HEX 07 0G")
+        expect(1, InputError.CRC_MISMATCH, "SEND_HEX 07 03 00 01 00 01 00 00")
+        assertNull(formOf("SEND_HEX 07 03 00 01 00 01"))
+    }
+
+    @Test
     fun lastValueIsCalculatedAndWritten() {
         val results = run("WRITE_REG_VAL @ 1 INT16 -250\nREAD_HR @ 1 1 INT16 CALC x / 10\nWRITE_REG_VAL @ 2 INT16 \$last").single().results
         assertEquals(listOf(-25.0), results[1].values)

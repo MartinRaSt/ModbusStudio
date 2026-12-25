@@ -12,7 +12,12 @@ data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val recordToFile: Boolean = true,
     /** Tree URI of the folder for exports, chosen by the user. */
-    val exportFolder: String? = null
+    val exportFolder: String? = null,
+    /** Modbus TCP instead of the USB converter. One for the whole app, so devices cannot be mixed up between networks. */
+    val network: Boolean = false,
+    val networkHost: String = "",
+    /** 0 when what the user typed is not a port. */
+    val networkPort: Int = 502
 )
 
 class SettingsStore(context: Context) {
@@ -22,7 +27,10 @@ class SettingsStore(context: Context) {
         textSize = TextSize.entries.find { it.name == prefs.getString("textSize", null) } ?: TextSize.LARGE,
         theme = ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM,
         recordToFile = prefs.getBoolean("recordToFile", true),
-        exportFolder = prefs.getString("exportFolder", null)
+        exportFolder = prefs.getString("exportFolder", null),
+        network = prefs.getBoolean("network", false),
+        networkHost = prefs.getString("networkHost", null) ?: "",
+        networkPort = prefs.getInt("networkPort", 502)
     )
 
     fun save(s: AppSettings) = prefs.edit {
@@ -30,5 +38,8 @@ class SettingsStore(context: Context) {
         putString("theme", s.theme.name)
         putBoolean("recordToFile", s.recordToFile)
         putString("exportFolder", s.exportFolder)
+        putBoolean("network", s.network)
+        putString("networkHost", s.networkHost)
+        putInt("networkPort", s.networkPort)
     }
 }

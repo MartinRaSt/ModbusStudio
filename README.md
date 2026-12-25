@@ -1,7 +1,7 @@
 # RS485 Modbus Studio
 
-Android tablet application for working with Modbus RTU devices over a USB to RS485
-converter connected through USB OTG. Written in Kotlin with Jetpack Compose.
+Android tablet application for working with Modbus devices over a USB to RS485
+converter connected through USB OTG, or over the network with Modbus TCP. Written in Kotlin with Jetpack Compose.
 
 > **Status: in development.** All functions below work with the built-in
 > simulated device. Communication over a real USB converter is implemented and
@@ -14,7 +14,8 @@ converter connected through USB OTG. Written in Kotlin with Jetpack Compose.
 | Large text and buttons, light and dark theme, Czech and English | Done |
 | Devices: address, 300 to 1,000,000 bps, parity, stop bits, word order, timeout, retries, echo | Done |
 | Commands from a form: functions 01-06, 15, 16, start address, count in registers, bytes or values | Done |
-| Commands typed in HEX, CRC checked or added automatically | Done |
+| Commands typed in HEX, CRC checked or added automatically, can be turned off | Done |
+| Modbus TCP over Wi-Fi | Done, not tested with a real converter |
 | Communication log with sent and received bytes, recording to CSV, share and e-mail | Done, e-mail not tested |
 | Simulated device for trying the app without hardware | Done |
 | Macros per device: form or script, repetition with an interval, calculations | Done |
@@ -45,7 +46,8 @@ gradlew.bat :app:installDebug          install on a connected tablet
 ```
 
 On Linux and macOS use `./gradlew`. The APK is written to
-`app/build/outputs/apk/debug/app-debug.apk`. For a signed release run `build_release.bat`.
+`app/build/outputs/apk/debug/app-debug.apk`. For a signed release run `build_release.bat`,
+to also install it on a connected tablet run `install_to_tablet.bat`.
 
 ## Synchronization with GitHub (Windows)
 

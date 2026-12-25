@@ -48,7 +48,7 @@ fun MacrosScreen(vm: StudioViewModel, onStarted: () -> Unit) {
                 if (!vm.isConnected) Text(stringResource(R.string.error_not_connected))
             }
         }
-        items(vm.macros.filter { it.deviceId == null || it.deviceId == vm.selectedDeviceId }, key = { it.id }) { m ->
+        items(vm.usableMacros, key = { it.id }) { m ->
             Section(m.name) {
                 Text(stringResource(if (m.deviceId == null) R.string.macro_global else R.string.macro_device) + ", " + repeatText(m))
                 Text(m.script, fontFamily = FontFamily.Monospace)
@@ -61,15 +61,19 @@ fun MacrosScreen(vm: StudioViewModel, onStarted: () -> Unit) {
         }
     }
     confirmRun?.let { m ->
-        ConfirmDialog(
-            stringResource(R.string.confirm_write_title), stringResource(R.string.confirm_macro_text, m.name) + "\n\n" + m.script + "\n\n" + repeatText(m),
-            stringResource(R.string.macro_run), { start(m) }, { confirmRun = null }
-        )
+        ConfirmMacro(m, { start(m) }, { confirmRun = null })
     }
     confirmDelete?.let { m ->
         ConfirmDialog(stringResource(R.string.macro_delete_title), m.name, stringResource(R.string.delete), { vm.deleteMacro(m.id) }, { confirmDelete = null })
     }
 }
+
+/** Asked before a macro that writes. */
+@Composable
+fun ConfirmMacro(m: MacroDefinition, onConfirm: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+    stringResource(R.string.confirm_write_title), stringResource(R.string.confirm_macro_text, m.name) + "\n\n" + m.script + "\n\n" + repeatText(m),
+    stringResource(R.string.macro_run), onConfirm, onDismiss
+)
 
 @Composable
 private fun repeatText(m: MacroDefinition): String {

@@ -54,11 +54,35 @@ private const val PROJECT_URL = "https://github.com/MartinRaSt/ModbusStudio"
 fun SettingsScreen(vm: StudioViewModel) {
     val data = viewModel<DataViewModel>()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+        ConnectionSection(vm)
         AppearanceSection(vm)
         LogSection(vm, data)
         DataSection(vm, data)
         MailSection(vm)
-        AboutSection(vm)
+    }
+}
+
+@Composable
+private fun ConnectionSection(vm: StudioViewModel) = Section(stringResource(R.string.settings_connection)) {
+    val s = vm.settings
+    var port by rememberSaveable { mutableStateOf(s.networkPort.toString()) }
+    if (vm.connection != Connection.DISCONNECTED) {
+        Text(stringResource(R.string.settings_connection_locked))
+        return@Section
+    }
+    Choice(
+        stringResource(R.string.settings_connection_type),
+        listOf(false to stringResource(R.string.settings_connection_usb), true to stringResource(R.string.settings_connection_network)),
+        s.network, { vm.updateSettings(s.copy(network = it)) }
+    )
+    if (s.network) {
+        BigField(stringResource(R.string.settings_network_host), s.networkHost, { vm.updateSettings(s.copy(networkHost = it.trim())) })
+        BigField(
+            stringResource(R.string.settings_network_port), port,
+            { port = it; vm.updateSettings(s.copy(networkPort = numberIn(it, 1..65535) ?: 0)) }, numeric = true,
+            error = if (s.networkPort == 0) stringResource(R.string.settings_network_port_error) else null
+        )
+        Text(stringResource(R.string.settings_network_help))
     }
 }
 
@@ -353,13 +377,15 @@ private fun MailSection(vm: StudioViewModel) {
 }
 
 @Composable
-private fun AboutSection(vm: StudioViewModel) {
+fun AboutScreen(vm: StudioViewModel) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
     val context = LocalContext.current
     Section(stringResource(R.string.about_title)) {
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
         Text(stringResource(R.string.about_commit, BuildConfig.GIT_COMMIT))
         Text(stringResource(R.string.about_android, Build.VERSION.RELEASE))
+        Text(stringResource(R.string.settings_data_logs, vm.repo.logsDir.path))
+        Text(stringResource(R.string.settings_data_values, vm.repo.valuesDir.path))
         Text(stringResource(R.string.about_project, PROJECT_URL))
         BigOutlinedButton(stringResource(R.string.about_open), {
             try {

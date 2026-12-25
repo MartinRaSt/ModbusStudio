@@ -6,7 +6,7 @@ import cz.radvansky.modbusstudio.model.WordOrder
 
 enum class InputError {
     EMPTY, BAD_HEX, FRAME_TOO_SHORT, FRAME_TOO_LONG, CRC_MISMATCH,
-    BAD_SLAVE, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE,
+    BAD_SLAVE, BAD_ADDRESS, BAD_NOTATION, BAD_COUNT, TOO_MANY, PAST_END, BAD_VALUE, ODD_BYTES,
     EMPTY_SCRIPT, UNKNOWN_COMMAND, MISSING_PARAMETER, TOO_MANY_PARAMETERS, BAD_TYPE, BAD_EXPRESSION
 }
 
@@ -118,13 +118,14 @@ data class CommandForm(
                 if (type == ValueType.HEX) hexRegisters(it) else ValueConverter.encodeRegisters(it, type, order)
             }
         } catch (e: IllegalArgumentException) {
-            fail(InputError.BAD_VALUE)
+            fail((e as? InputException)?.error?.takeIf { it == InputError.ODD_BYTES } ?: InputError.BAD_VALUE)
         }
     }
 
     private fun hexRegisters(text: String): List<Int> {
         val bytes = parseHex(text)
-        if (bytes.size % 2 != 0) fail(InputError.BAD_VALUE)
+        // Filling up the register would change the byte next to it without the user knowing
+        if (bytes.size % 2 != 0) fail(InputError.ODD_BYTES)
         return bytes.toList().chunked(2).map { (hi, lo) -> ((hi.toInt() and 0xFF) shl 8) or (lo.toInt() and 0xFF) }
     }
 
@@ -137,7 +138,7 @@ data class CommandForm(
         return n
     }
 
-    /** 1-based notation: 00001 coils, 10001 discrete inputs, 30001 input and 40001 holding registers. */
+    /** 1-based notation: a plain number from 1, or 10001 discrete inputs, 30001 input and 40001 holding registers. */
     private fun fromDocumentation(n: Int): Int {
         val prefix = when (function) {
             0x01, 0x05, 0x0F -> 0
@@ -149,6 +150,7 @@ data class CommandForm(
         val long = n - prefix * 100_000
         return when {
             prefix == 0 && n in 1..65_536 -> n - 1
+            n in 1..9_999 -> n - 1
             prefix != 0 && short in 1..9_999 -> short - 1
             prefix != 0 && long in 1..65_536 -> long - 1
             else -> fail(InputError.BAD_NOTATION)

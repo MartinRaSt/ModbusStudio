@@ -44,7 +44,7 @@ private fun wordOrderName(order: WordOrder): Int = when (order) {
     WordOrder.DCBA -> R.string.device_order_dcba
 }
 
-private fun numberIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
+internal fun numberIn(text: String, range: IntRange): Int? = text.trim().toIntOrNull()?.takeIf { it in range }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

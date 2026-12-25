@@ -40,6 +40,15 @@
     <string name="device_error_retries">Zadejte celé číslo od 0 do 10.</string>
     <string name="device_error_save">Zařízení nebylo uloženo. Opravte výše červeně označené položky.</string>
 
+    <string name="settings_connection">Připojení</string>
+    <string name="settings_connection_locked">Chcete-li připojení změnit, stiskněte nejdřív nahoře Odpojit.</string>
+    <string name="settings_connection_type">Jak je tablet připojený</string>
+    <string name="settings_connection_usb">Převodník USB</string>
+    <string name="settings_connection_network">Síť (Modbus TCP)</string>
+    <string name="settings_network_host">Síťová adresa, například 192.168.4.10</string>
+    <string name="settings_network_port">Port, obvykle 502</string>
+    <string name="settings_network_port_error">Port musí být číslo od 1 do 65535.</string>
+    <string name="settings_network_help">Tablet musí být ve stejné síti jako převodník. Rychlost a parita se nastavují v převodníku, ne tady.</string>
     <string name="settings_appearance">Vzhled</string>
     <string name="settings_text_size">Velikost písma</string>
     <string name="settings_text_large">velké</string>

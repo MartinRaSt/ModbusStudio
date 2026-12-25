@@ -106,13 +106,14 @@ fun BigField(
     modifier: Modifier = Modifier,
     numeric: Boolean = false,
     singleLine: Boolean = true,
-    error: String? = null
+    error: String? = null,
+    minLines: Int = if (singleLine) 1 else 3
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(
             value, onValueChange, Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            singleLine = singleLine, isError = error != null, minLines = if (singleLine) 1 else 3,
+            singleLine = singleLine, isError = error != null, minLines = minLines,
             keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text, autoCorrectEnabled = false)
         )
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
@@ -124,7 +125,7 @@ fun BigField(
 @Composable
 fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelLarge)
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((value, text) in options) {
                 Row(
@@ -145,7 +146,7 @@ fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSel
 fun <T> Dropdown(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelLarge)
         ExposedDropdownMenuBox(open, { open = it }) {
             OutlinedTextField(
                 options.first { it.first == selected }.second, {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),

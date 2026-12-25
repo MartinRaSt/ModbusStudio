@@ -28,6 +28,7 @@ import cz.radvansky.modbusstudio.protocol.ModbusError
 import cz.radvansky.modbusstudio.protocol.ModbusException
 import cz.radvansky.modbusstudio.protocol.ValueConverter
 import cz.radvansky.modbusstudio.protocol.bits
+import cz.radvansky.modbusstudio.protocol.isFromDevice
 import cz.radvansky.modbusstudio.protocol.toHex
 import cz.radvansky.modbusstudio.session.CommEvent
 import cz.radvansky.modbusstudio.session.ModbusSession
@@ -37,6 +38,7 @@ import cz.radvansky.modbusstudio.storage.StudioRepository
 import cz.radvansky.modbusstudio.transport.NoConverterException
 import cz.radvansky.modbusstudio.transport.PermissionDeniedException
 import cz.radvansky.modbusstudio.transport.SimulatedTransport
+import cz.radvansky.modbusstudio.transport.TcpTransport
 import cz.radvansky.modbusstudio.transport.UsbConnector
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +47,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.Date
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -101,25 +104,38 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     val lines = mutableStateListOf<CommLine>()
 
     val selectedDevice: DeviceProfile? get() = devices.find { it.id == selectedDeviceId }
+    /** Macros for all devices and for the selected one. */
+    val usableMacros get() = macros.filter { it.deviceId == null || it.deviceId == selectedDeviceId }
     val isConnected get() = connection == Connection.CONNECTED || connection == Connection.SIMULATED
+
+    /** Commands go, or would go after connecting, over the network. */
+    val usesNetwork get() = settings.network && connection != Connection.SIMULATED
 
     fun connect(simulated: Boolean) {
         val device = selectedDevice ?: return showError(R.string.error_no_device)
         if (connection != Connection.DISCONNECTED) return
+        val target = settings
+        val network = target.network && !simulated
+        if (network && (target.networkHost.isBlank() || target.networkPort == 0)) return showError(R.string.error_network_missing)
         connection = Connection.CONNECTING
         message = null
         viewModelScope.launch {
             try {
                 closing?.join()
                 val lost = AtomicBoolean()
-                session.transport = if (simulated) SimulatedTransport() else usb.open(device) { lost.set(true); onLinkLost() }
+                val onLost = { lost.set(true); onLinkLost(network) }
+                session.transport = when {
+                    simulated -> SimulatedTransport()
+                    network -> TcpTransport.open(target.networkHost, target.networkPort, onLost)
+                    else -> usb.open(device, onLost)
+                }
                 connection = if (simulated) Connection.SIMULATED else Connection.CONNECTED
                 // The cable may be pulled out before this line runs
-                if (lost.get()) onLinkLost()
+                if (lost.get()) onLinkLost(network)
             } catch (e: Exception) {
                 connection = Connection.DISCONNECTED
                 if (e is CancellationException) throw e
-                message = when (e) {
+                message = if (network && e is IOException) UiText(R.string.error_network_connect, target.networkHost, target.networkPort, isError = true) else when (e) {
                     is NoConverterException -> UiText(R.string.error_no_converter, isError = true)
                     is IllegalArgumentException -> UiText(R.string.modbus_unsupported, isError = true)
                     is PermissionDeniedException -> UiText(R.string.error_usb_permission, isError = true)
@@ -138,13 +154,13 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         if (old != null) closing = viewModelScope.launch(Dispatchers.IO + NonCancellable) { old.close() }
     }
 
-    /** Called from the USB reader thread. */
-    private fun onLinkLost() {
+    /** Called from the reader thread of the transport. */
+    private fun onLinkLost(network: Boolean) {
         viewModelScope.launch {
             disconnect()
             // The ending job would replace the message
             job?.join()
-            showError(R.string.error_link_lost)
+            showError(if (network) R.string.error_network_lost else R.string.error_link_lost)
         }
     }
 
@@ -158,14 +174,14 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         true
     } catch (e: ModbusException) {
         if (e.error == ModbusError.DISCONNECTED || e.error == ModbusError.UNSUPPORTED_SETTINGS) throw e
-        e.error == ModbusError.EXCEPTION
+        e.isFromDevice
     }
 
     fun testDevice() = runJob { device ->
         try {
             session.exchange(ModbusCodec.buildFc03Holding(device.slaveId, 0, 1), device)
         } catch (e: ModbusException) {
-            if (e.error != ModbusError.EXCEPTION) throw e
+            if (!e.isFromDevice) throw e
         }
         message = UiText(R.string.test_ok, device.name)
     }
@@ -173,10 +189,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     /** Tries all addresses with the serial settings of the selected device. */
     fun scan() = runJob { device ->
         scanFound.clear()
+        // A network adds a delay of its own, so the time set for the device is needed
+        val timeout = if (usesNetwork) device.timeoutMs else SCAN_TIMEOUT_MS
         try {
             for (address in 1..247) {
                 scanAddress = address
-                if (answers(address, device.copy(timeoutMs = SCAN_TIMEOUT_MS, retries = 0))) scanFound += address
+                if (answers(address, device.copy(timeoutMs = timeout, retries = 0))) scanFound += address
             }
             message = UiText(R.string.scan_done, scanFound.size)
         } finally {
@@ -323,10 +341,12 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         persist { repo.saveMacros(macros) }
     }
 
-    fun saveMacro(id: String?, name: String, deviceScoped: Boolean, script: String, repeat: Int, intervalMs: Long) {
+    /** Returns the id of the macro. */
+    fun saveMacro(id: String?, name: String, deviceScoped: Boolean, script: String, repeat: Int, intervalMs: Long): String {
         val item = MacroDefinition(id ?: UUID.randomUUID().toString(), name, if (deviceScoped) selectedDeviceId.ifBlank { null } else null, script, repeat, intervalMs)
         macros = if (id == null) macros + item else macros.map { if (it.id == id) item else it }
         persist { repo.saveMacros(macros) }
+        return item.id
     }
 
     fun deleteMacro(id: String) {
@@ -373,5 +393,7 @@ fun exceptionName(code: Int): Int = when (code) {
     4 -> R.string.exception_4
     5 -> R.string.exception_5
     6 -> R.string.exception_6
+    10 -> R.string.exception_10
+    11 -> R.string.exception_11
     else -> R.string.exception_other
 }

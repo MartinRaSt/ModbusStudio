@@ -34,26 +34,28 @@ fun CommandFields(form: CommandForm, onChange: (CommandForm) -> Unit) {
         onChange(form.copy(function = it, type = if (it == 6 && form.type !in ONE_REGISTER) ValueType.UINT16 else form.type))
     })
     FlowFields {
-        BigField(stringResource(if (form.isRead) R.string.address_start else R.string.address_write), form.address, { onChange(form.copy(address = it)) }, Modifier.width(230.dp))
-        if (form.isRead) BigField(stringResource(if (form.isBits) R.string.count_bits else R.string.count_label), form.count, { onChange(form.copy(count = it)) }, Modifier.width(230.dp), numeric = true)
-    }
-    BigSwitch(stringResource(R.string.address_documentation), form.documentationAddress, { onChange(form.copy(documentationAddress = it)) })
-    if (form.isRead && !form.isBits) Choice(
-        stringResource(R.string.unit_label),
-        listOf(
-            CountUnit.WORDS to stringResource(R.string.unit_words), CountUnit.BYTES to stringResource(R.string.unit_bytes),
-            CountUnit.VALUES to stringResource(R.string.unit_values)
-        ), form.unit, { onChange(form.copy(unit = it)) }
-    )
-    if (!form.isBits && form.function != 5 && form.function != 15) {
-        val types = if (form.function == 6) ONE_REGISTER else ValueType.entries
-        Dropdown(stringResource(R.string.type_label), types.map { it to stringResource(typeName(it)) }, form.type, { onChange(form.copy(type = it)) })
-    }
-    when (form.function) {
-        5 -> Choice(stringResource(R.string.coil_state), listOf(true to stringResource(R.string.coil_on), false to stringResource(R.string.coil_off)), form.on, { onChange(form.copy(on = it)) })
-        15 -> BigField(stringResource(R.string.value_bits), form.value, { onChange(form.copy(value = it)) })
-        6 -> BigField(stringResource(R.string.value_one), form.value, { onChange(form.copy(value = it)) })
-        16 -> BigField(stringResource(R.string.value_many), form.value, { onChange(form.copy(value = it)) })
+        BigField(stringResource(if (form.isRead) R.string.address_start else R.string.address_write), form.address, { onChange(form.copy(address = it)) }, Modifier.width(170.dp))
+        if (form.isRead) BigField(stringResource(if (form.isBits) R.string.count_bits else R.string.count_label), form.count, { onChange(form.copy(count = it)) }, Modifier.width(120.dp), numeric = true)
+        // Next to the address: lower down it would be hidden below the edge of the screen
+        val wide = Modifier.weight(1f).widthIn(min = 260.dp)
+        when (form.function) {
+            5 -> Choice(stringResource(R.string.coil_state), listOf(true to stringResource(R.string.coil_on), false to stringResource(R.string.coil_off)), form.on, { onChange(form.copy(on = it)) }, wide)
+            15 -> BigField(stringResource(R.string.value_bits), form.value, { onChange(form.copy(value = it)) }, wide)
+            6 -> BigField(stringResource(R.string.value_one), form.value, { onChange(form.copy(value = it)) }, wide)
+            16 -> BigField(stringResource(if (form.type == ValueType.HEX) R.string.value_hex else R.string.value_many), form.value, { onChange(form.copy(value = it)) }, wide)
+        }
+        if (form.isRead && !form.isBits) Dropdown(
+            stringResource(R.string.unit_label),
+            listOf(
+                CountUnit.WORDS to stringResource(R.string.unit_words), CountUnit.BYTES to stringResource(R.string.unit_bytes),
+                CountUnit.VALUES to stringResource(R.string.unit_values)
+            ), form.unit, { onChange(form.copy(unit = it)) }, Modifier.width(240.dp)
+        )
+        if (!form.isBits && form.function != 5 && form.function != 15) {
+            val types = if (form.function == 6) ONE_REGISTER else ValueType.entries
+            Dropdown(stringResource(R.string.type_label), types.map { it to stringResource(typeName(it)) }, form.type, { onChange(form.copy(type = it)) }, Modifier.width(280.dp))
+        }
+        BigSwitch(stringResource(R.string.address_documentation), form.documentationAddress, { onChange(form.copy(documentationAddress = it)) }, Modifier.widthIn(max = 260.dp))
     }
 }
 

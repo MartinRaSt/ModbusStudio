@@ -6,6 +6,9 @@ enum class ModbusError { NO_RESPONSE, INCOMPLETE, BAD_CRC, WRONG_SLAVE, WRONG_FU
 class ModbusException(val error: ModbusError, val code: Int = 0) :
     Exception(if (error == ModbusError.EXCEPTION) "Modbus exception $code" else error.name)
 
+/** The device itself refused the command; codes 10 and 11 are sent by a network gateway when the device is silent. */
+val ModbusException.isFromDevice get() = error == ModbusError.EXCEPTION && code !in 10..11
+
 /** What a frame says; fields that do not apply are null or empty. */
 data class FrameInfo(
     val slave: Int,

@@ -5,7 +5,8 @@ skipped. Upper and lower case do not matter. The form in the app writes these li
 
 The whole script is checked before the run, so a mistake stops the macro before anything is
 sent. `id` is a slave ID from 1 to 247, or `@` for the address of the selected device.
-Addresses are sent as written, from 0, decimal or hexadecimal (`0x0FA0`).
+Addresses are sent as written, from 0, decimal or hexadecimal (`0x0FA0`). A register numbered from 1,
+as with Base Addr 1 in QModMaster, is written here one lower; the form converts it for you.
 
 ## Commands
 
@@ -19,6 +20,8 @@ Addresses are sent as written, from 0, decimal or hexadecimal (`0x0FA0`).
 | `WRITE_COILS id address 1 0 1` | 15 | Write several coils |
 | `WRITE_REG_VAL id address type value` | 06 or 16 | Write a value; 06 for one 16-bit number, otherwise 16 |
 | `WRITE_REGS id address type value ...` | 16 | Write one or more values, always with function 16 |
+| `SEND_HEX bytes` | any | Send the bytes and add the CRC, for example `SEND_HEX 01 06 00 0A 00 05`. The first byte is the device address |
+| `SEND_EXACT bytes` | any | Send exactly these bytes, no CRC, the answer is not checked |
 | `DELAY ms` | | Wait, at most 86400000 ms |
 
 `BYTES n` uses only the first n bytes of the answer. `READ_HR @ 100 3 HEX BYTES 5` reads 3

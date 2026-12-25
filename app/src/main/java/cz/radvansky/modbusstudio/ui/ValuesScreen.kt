@@ -29,12 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.macro.Cycle
-import cz.radvansky.modbusstudio.macro.ModbusCommand
-import cz.radvansky.modbusstudio.macro.ScriptException
 import cz.radvansky.modbusstudio.macro.Sample
 import cz.radvansky.modbusstudio.macro.ValueRun
 import cz.radvansky.modbusstudio.macro.number
-import cz.radvansky.modbusstudio.macro.parseScript
+import cz.radvansky.modbusstudio.macro.writes
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,18 +102,11 @@ private fun HeaderSection(vm: StudioViewModel, run: ValueRun) = Section(run.name
     val macro = vm.macros.find { it.id == run.macroId && (it.deviceId == null || it.deviceId == vm.selectedDeviceId) }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text((if (run.simulated) stringResource(R.string.values_simulated) + "\n" else "") + progress, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        BigButton(stringResource(R.string.values_again), { if (macro != null) { if (writes(macro)) confirm = macro else vm.runMacro(macro) } }, enabled = macro != null && vm.isConnected && !vm.busy)
+        BigButton(stringResource(R.string.values_again), { if (macro != null) { if (writes(macro.script)) confirm = macro else vm.runMacro(macro) } }, enabled = macro != null && vm.isConnected && !vm.busy)
     }
     confirm?.let { m ->
         ConfirmDialog(stringResource(R.string.confirm_write_title), stringResource(R.string.confirm_macro_text, m.name), stringResource(R.string.macro_run), { vm.runMacro(m) }, { confirm = null })
     }
-}
-
-private fun writes(macro: MacroDefinition): Boolean = try {
-    parseScript(macro.script).any { it is ModbusCommand && !it.form.isRead }
-} catch (_: ScriptException) {
-    // Nothing is sent, runMacro shows the mistake
-    false
 }
 
 @Composable

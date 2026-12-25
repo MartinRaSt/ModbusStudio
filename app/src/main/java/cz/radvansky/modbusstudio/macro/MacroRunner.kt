@@ -8,6 +8,7 @@ import cz.radvansky.modbusstudio.protocol.ModbusError
 import cz.radvansky.modbusstudio.protocol.ModbusException
 import cz.radvansky.modbusstudio.protocol.ValueConverter
 import cz.radvansky.modbusstudio.protocol.bits
+import cz.radvansky.modbusstudio.protocol.toHex
 import cz.radvansky.modbusstudio.session.ModbusSession
 import kotlinx.coroutines.delay
 import java.math.BigDecimal
@@ -15,7 +16,7 @@ import java.math.MathContext
 import kotlin.math.abs
 
 /** Result of one command. [values] has one item per series name; null is a value that was not read. */
-class CommandResult(val command: ModbusCommand, val values: List<Double?>, val text: String, val error: Exception?)
+class CommandResult(val command: MacroCommand, val values: List<Double?>, val text: String, val error: Exception?)
 
 /** One pass through the script, [number] is counted from 1. */
 class Cycle(val number: Int, val timeMs: Long, val results: List<CommandResult>)
@@ -39,6 +40,7 @@ class MacroRunner(private val session: ModbusSession, private val clock: () -> L
                 when (command) {
                     is DelayCommand -> delay(command.ms)
                     is ModbusCommand -> results += execute(command, device)
+                    is RawMacroCommand -> results += execute(command, device)
                 }
                 // Keep what was read before the connection was lost
                 if ((results.lastOrNull()?.error as? ModbusException)?.error == ModbusError.DISCONNECTED) break
@@ -49,6 +51,12 @@ class MacroRunner(private val session: ModbusSession, private val clock: () -> L
             start = maxOf(start + intervalMs, clock())
             delay(start - clock())
         }
+    }
+
+    private suspend fun execute(command: RawMacroCommand, device: DeviceProfile): CommandResult = try {
+        CommandResult(command, emptyList(), session.exchange(command.frame, device, command.exact).toHex().ifEmpty { "OK" }, null)
+    } catch (e: ModbusException) {
+        CommandResult(command, emptyList(), "", e)
     }
 
     private suspend fun execute(command: ModbusCommand, device: DeviceProfile): CommandResult = try {

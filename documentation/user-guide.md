@@ -1,6 +1,6 @@
 # User guide
 
-## Connecting
+## Connecting over USB
 
 1. Connect lines A and B of the converter to the bus. Labelling differs between
    manufacturers; if nothing answers, try swapping them.
@@ -8,32 +8,55 @@
 3. On **Devices** select or add the device. Address, speed, parity and stop bits must match it.
 4. Press **Connect** and allow access to the converter.
 
+## Connecting over the network (Modbus TCP)
+
+1. Connect the tablet to the same Wi-Fi as the network converter.
+2. In **Settings**, section **Connection**, choose Network and enter the address and port,
+   for example `192.168.4.10` and `8899`.
+3. On **Devices** select or add the device. Its address is the Unit ID. Speed and parity are set in
+   the converter; the values in the device are not used.
+4. Press **Connect**.
+
+The converter must speak Modbus TCP. One that only passes serial bytes through does not work.
+
 **Try without a device** connects a simulated device. The top bar then shows SIMULATION.
 
 ## Communication
 
-**Fill in a form**: choose what to do, the start address and how many registers, bytes or
-values. Modbus transfers whole registers of 2 bytes, so 5 bytes are read as 3 registers and
-the first 5 bytes are used. Turn on "The address is from documentation" for the 40001 notation.
+The **Command** tab prepares and sends commands, the **Line** tab controls the log. The log is always
+visible next to them, in portrait below them.
 
-**Type bytes (HEX)**: type or paste the command. A missing CRC is added, a correct one is
-kept, a wrong one is reported. "Send exactly as typed" turns this off, and the answer is then
-shown without checking.
+**Form**: choose what to do, the start address and how many registers, bytes or
+values. Modbus transfers whole registers of 2 bytes, so 5 bytes are read as 3 registers and
+the first 5 bytes are used. Turn on "Numbered from 1" when
+the first register is 1 or 40001 (Base Addr 1 in QModMaster); otherwise the first one is 0.
+A register has 2 bytes and is always written whole.
+
+**By hand (HEX)**: type or paste the command. A missing CRC is added, a correct one is
+kept, a wrong one is reported.
+
+**Add CRC** applies to both ways. When it is off, nothing is added and the
+answer is shown as bytes without checking. A network connection never uses a CRC.
 
 The bytes to be sent are always shown above **Send**. Writing asks for confirmation. A read
 without an answer is repeated as set in the device; a write is never repeated.
 
+**Save as macro** saves the current command under a name. **Macro to send** chooses a saved macro and
+**Run** sends it; the log shows it as it goes.
+
 ## Log
 
-Each line shows the time, SENT, RECEIVED or ERROR, the bytes and their meaning. The screen
-keeps the last 2000 records. "Record the communication to a file" turns the CSV file on and off.
+Each line shows the time, SENT, RECEIVED or ERROR, the bytes and their meaning, also for macros.
+Over the network the first 6 bytes are the network header. The
+newest line is at the bottom and the log follows it, unless you scroll up. The bar on the right can be
+dragged. The screen keeps the last 2000 records. "Record the communication to a file" turns the CSV file on and off.
 Files are shared or e-mailed from **Settings**.
 
 | Column | Meaning |
 |---|---|
 | `timestamp` | Local time, `yyyy-MM-dd HH:mm:ss.SSS` |
 | `direction` | `TX`, `RX` or `ERR` |
-| `mode` | Function, for example `FC03`; `SIM` marks the simulation |
+| `mode` | Function, for example `FC03`; `SIM` marks the simulation, `TCP` the network |
 | `payload` | Bytes in HEX |
 | `detail` | Error, slave, address, count, values |
 
@@ -57,7 +80,12 @@ shared or e-mailed; the chart can be shared as a picture.
 ## Finding a device
 
 On **Devices**, **Test the connection** asks the selected device for one register. **Search for devices**
-tries addresses 1 to 247 with the speed and parity of the selected device. Only reads are sent.
+tries addresses 1 to 247 with the speed and parity of the selected device; over the network it waits for each as long
+as the timeout of the device says. Only reads are sent.
+
+## About
+
+**About** in the menu shows the version and the folders with the data.
 
 ## Data and backup
 

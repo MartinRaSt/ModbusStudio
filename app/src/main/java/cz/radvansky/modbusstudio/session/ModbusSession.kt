@@ -9,7 +9,10 @@ import kotlinx.coroutines.sync.withLock
 
 enum class Direction { TX, RX, ERR }
 
-class CommEvent(val direction: Direction, val bytes: ByteArray, val info: FrameInfo?, val error: ModbusException?, val simulated: Boolean)
+/** [bytes] are those that really travelled, on a network with its header and without CRC. */
+class CommEvent(
+    val direction: Direction, val bytes: ByteArray, val info: FrameInfo?, val error: ModbusException?, val simulated: Boolean, val network: Boolean
+)
 
 private val FINAL_ERRORS = setOf(ModbusError.EXCEPTION, ModbusError.UNSUPPORTED_SETTINGS, ModbusError.DISCONNECTED)
 
@@ -35,7 +38,10 @@ class ModbusSession(private val record: suspend (CommEvent) -> Unit) {
 
     private suspend fun attempt(tx: ByteArray, device: DeviceProfile, exact: Boolean): ByteArray {
         val link = transport ?: throw ModbusException(ModbusError.DISCONNECTED)
-        record(CommEvent(Direction.TX, tx, describe(tx, true), null, link.isSimulated))
+        suspend fun log(direction: Direction, frame: ByteArray, error: ModbusException? = null) = (direction == Direction.TX).let { request ->
+            record(CommEvent(direction, link.onWire(frame, request), describe(frame, request), error, link.isSimulated, link.isNetwork))
+        }
+        log(Direction.TX, tx)
         var rx = ByteArray(0)
         try {
             rx = try {
@@ -46,10 +52,10 @@ class ModbusSession(private val record: suspend (CommEvent) -> Unit) {
             val broadcast = tx[0].toInt() == 0
             if (rx.isEmpty() && broadcast) return rx
             if (exact) { if (rx.isEmpty()) throw ModbusException(ModbusError.NO_RESPONSE) } else checkResponse(tx, rx)
-            record(CommEvent(Direction.RX, rx, describe(rx, false), null, link.isSimulated))
+            log(Direction.RX, rx)
             return rx
         } catch (e: ModbusException) {
-            record(CommEvent(Direction.ERR, rx, describe(rx, false), e, link.isSimulated))
+            log(Direction.ERR, rx, e)
             throw e
         }
     }

@@ -12,8 +12,14 @@ USB to RS485 converter. Design: [2026-12-23](documentation/2026-12-23-complete-a
 - Independent review of the communication core, 14 findings fixed
 - Signed release (`build_release.bat`), scripts for GitHub
 
+## Done (2026-12-25)
+
+- Version 1.4: log always visible, tabs Command and Line, macro from the current command, `SEND_HEX`
+- Version 1.3: Modbus TCP, numbering from 1, switch for the CRC, network bytes in the log
+
 ## To verify on hardware (author)
 
+- Modbus TCP with the real converter (192.168.4.10:8899): read, write, search for devices
 - USB permission: allow, refuse
 - Each converter type at 9600 and at the highest speed used. If a converter is silent or
   blocks the bus, suspect RTS: it is permanently on

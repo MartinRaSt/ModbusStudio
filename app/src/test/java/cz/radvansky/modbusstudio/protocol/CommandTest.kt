@@ -58,11 +58,13 @@ class CommandTest {
         assertEquals(4000, CommandForm(address = "0x0FA0").range().address)
         fun doc(function: Int, address: String) = CommandForm(function = function, address = address, documentationAddress = true).range().address
         assertEquals(0, doc(3, "40001"))
+        assertEquals(0, doc(3, "1"))
         assertEquals(65535, doc(3, "465536"))
         assertEquals(99, doc(4, "30100"))
         assertEquals(0, doc(2, "10001"))
         assertEquals(0, doc(1, "00001"))
         expect(InputError.BAD_NOTATION) { doc(3, "30001") }
+        expect(InputError.BAD_NOTATION) { doc(3, "0") }
     }
 
     @Test
@@ -75,6 +77,7 @@ class CommandTest {
         expect(InputError.BAD_VALUE) { CommandForm(16, "10", type = ValueType.UINT32, value = "-1").hex() }
         expect(InputError.BAD_VALUE) { CommandForm(6, "10", value = "").hex() }
         assertEquals("01 10 00 01 00 01 02 12 34", CommandForm(16, "1", type = ValueType.HEX, value = "12 34").hex())
+        expect(InputError.ODD_BYTES) { CommandForm(16, "1", type = ValueType.HEX, value = "12").hex() }
         expect(InputError.BAD_COUNT) { CommandForm(count = "1", type = ValueType.FLOAT32).range() }
     }
 

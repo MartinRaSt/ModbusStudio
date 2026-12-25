@@ -1,6 +1,7 @@
 @echo off
 rem Test and build the signed release: APK for direct installation, AAB for Google Play.
 rem Output: release\ModbusStudio-<version>.apk and .aab
+rem The parameter nopause is for other scripts.
 setlocal
 cd /d "%~dp0"
 if not exist "%USERPROFILE%\.android\modbusstudio\signing.properties" (
@@ -32,10 +33,10 @@ copy /y app\build\outputs\bundle\release\app-release.aab "release\ModbusStudio-%
 if errorlevel 1 goto :failed
 echo.
 echo OK: release\ModbusStudio-%VERSION%.apk and .aab
-pause
+if not "%~1"=="nopause" pause
 exit /b 0
 :failed
 echo.
 echo ERROR: the release was not built, see the message above.
-pause
+if not "%~1"=="nopause" pause
 exit /b 1

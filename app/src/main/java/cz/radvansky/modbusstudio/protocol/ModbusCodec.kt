@@ -26,6 +26,9 @@ object ModbusCodec {
         return expected == received
     }
 
+    /** A frame without a valid CRC is returned as it is. */
+    fun withoutCrc(frame: ByteArray): ByteArray = if (verifyCrc(frame)) frame.copyOf(frame.size - 2) else frame
+
     fun buildFc01Coils(id: Int, addr: Int, qty: Int) = req(id, 0x01, addr, qty)
     fun buildFc02Discrete(id: Int, addr: Int, qty: Int) = req(id, 0x02, addr, qty)
     fun buildFc03Holding(id: Int, addr: Int, qty: Int) = req(id, 0x03, addr, qty)
