@@ -5,15 +5,27 @@ import androidx.annotation.StringRes
 import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
+import cz.radvansky.modbusstudio.model.SmtpConfig
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStream
 
-private const val FORMAT = 1
+/** 1 had only devices and macros, 2 is an archive with everything. */
+private const val FORMAT = 2
 private const val MAX_BYTES = 5 * 1024 * 1024
 
-class Backup(val devices: List<DeviceProfile>, val macros: List<MacroDefinition>)
+/** [settings] and [smtp] are null in old backups. [dir] has the unpacked files. */
+class Backup(
+    val devices: List<DeviceProfile>, val macros: List<MacroDefinition>,
+    val settings: AppSettings? = null, val smtp: SmtpConfig? = null, val dir: File? = null
+)
+
+private val PHOTO_NAME = Regex("([A-Za-z0-9-]+\\.jpg)?")
+private val PDF_NAME = Regex("([A-Za-z0-9-]+\\.pdf)?")
+
+val DeviceProfile.attachments get() = listOf(photo, pdf).filter { it.isNotEmpty() }
 
 /** [text] explains the problem to the user and may show [item]. */
 class BackupException(@param:StringRes val text: Int, val item: String = "") : Exception(item)
@@ -23,14 +35,17 @@ fun backupText(backup: Backup): String {
     // A backup that could not be restored would be found out too late
     invalidItem(backup)?.let { throw BackupException(R.string.settings_backup_invalid, it) }
     return JSONObject().put("format", FORMAT)
-        .put("devices", devicesToJson(backup.devices)).put("macros", macrosToJson(backup.macros)).toString(2)
+        .put("devices", devicesToJson(backup.devices)).put("macros", macrosToJson(backup.macros))
+        .put("settings", backup.settings?.let(::settingsToJson)).put("smtp", backup.smtp?.let(::smtpToJson)).toString(2)
 }
 
-fun parseBackup(text: String): Backup {
+/** [dir] is where [readArchive] put the files. */
+fun parseBackup(text: String, dir: File): Backup {
     val backup = try {
         val o = JSONObject(text)
-        if (o.getInt("format") != FORMAT) throw BackupException(R.string.settings_restore_format)
-        Backup(devicesFromJson(o.getJSONArray("devices"), strict = true), macrosFromJson(o.getJSONArray("macros"), strict = true))
+        if (o.getInt("format") !in 1..FORMAT) throw BackupException(R.string.settings_restore_format)
+        Backup(devicesFromJson(o.getJSONArray("devices"), strict = true), macrosFromJson(o.getJSONArray("macros"), strict = true),
+            o.optJSONObject("settings")?.let(::settingsFromJson), o.optJSONObject("smtp")?.let { smtpFromJson(it) }, dir)
     } catch (_: JSONException) {
         throw BackupException(R.string.settings_restore_damaged)
     } catch (_: IllegalArgumentException) {
@@ -40,6 +55,7 @@ fun parseBackup(text: String): Backup {
         throw BackupException(R.string.settings_restore_damaged)
     }
     invalidItem(backup)?.let { throw BackupException(R.string.settings_restore_invalid, it) }
+    if (backup.devices.any { d -> d.attachments.any { !File(dir, "attachments/$it").isFile } }) throw BackupException(R.string.settings_restore_damaged)
     return backup
 }
 
@@ -49,7 +65,9 @@ fun invalidItem(backup: Backup): String? {
     val macroIds = HashSet<String>()
     return backup.devices.find { d ->
         d.id.isBlank() || !deviceIds.add(d.id) || d.slaveId !in 1..247 || d.baudRate !in 300..1_000_000 || d.parity !in 0..2 ||
-            d.stopBits !in 1..2 || d.timeoutMs !in 50..60_000 || d.retries !in 0..10
+            d.stopBits !in 1..2 || d.timeoutMs !in 50..60_000 || d.retries !in 0..10 ||
+            // The names become paths
+            !PHOTO_NAME.matches(d.photo) || !PDF_NAME.matches(d.pdf)
     }?.name ?: backup.macros.find { m ->
         m.id.isBlank() || !macroIds.add(m.id) || m.repeat !in 0..1_000_000 || m.intervalMs !in 0..86_400_000 ||
             (m.deviceId != null && m.deviceId !in deviceIds)

@@ -25,7 +25,8 @@ android {
         targetSdk = 35
         // Grows with every commit, so each release can update the previous one
         versionCode = git("rev-list", "--count", "HEAD").toIntOrNull() ?: 1
-        versionName = "1.4"
+        versionName = "1.5"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GIT_COMMIT", "\"${git("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }}\"")
     }
 
@@ -76,4 +77,7 @@ dependencies {
     implementation("com.sun.mail:android-mail:1.6.7")
     implementation("com.sun.mail:android-activation:1.6.7")
     testImplementation("junit:junit:4.13.2")
+    // Tests of the database need Android: gradlew :app:connectedDebugAndroidTest
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

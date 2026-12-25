@@ -21,7 +21,8 @@ converter connected through USB OTG, or over the network with Modbus TCP. Writte
 | Macros per device: form or script, repetition with an interval, calculations | Done |
 | Values: chart, statistics, table, CSV and picture | Done |
 | Connection test and search for devices on the bus | Done |
-| Export to a chosen folder, deleting old recordings, backup of devices and macros | Done |
+| Photo and PDF description of a device | Done |
+| Export to a chosen folder, deleting old recordings, complete backup to one file | Done |
 
 ## Requirements
 
@@ -42,6 +43,7 @@ and `JAVA_HOME` to JDK 17 or newer (Android Studio's `jbr` folder works).
 ```
 gradlew.bat :app:assembleDebug         build the APK
 gradlew.bat :app:testDebugUnitTest     run unit tests
+gradlew.bat :app:connectedDebugAndroidTest   test the database on a connected tablet
 gradlew.bat :app:installDebug          install on a connected tablet
 ```
 

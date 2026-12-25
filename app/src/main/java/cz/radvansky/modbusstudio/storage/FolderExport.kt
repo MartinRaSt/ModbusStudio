@@ -10,6 +10,7 @@ import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.OutputStream
 
 class ExportResult(val copied: Int, val skipped: Int)
 
@@ -53,9 +54,9 @@ suspend fun exportFiles(resolver: ContentResolver, tree: Uri, files: List<File>,
     return ExportResult(copied, files.size - copied)
 }
 
-fun writeDocument(resolver: ContentResolver, target: Uri, text: String) {
+fun writeDocument(resolver: ContentResolver, target: Uri, write: (OutputStream) -> Unit) {
     try {
-        resolver.openTruncated(target).use { it.write(text.toByteArray()) }
+        resolver.openTruncated(target).use(write)
     } catch (e: Exception) {
         deleteQuietly(resolver, target)
         throw e

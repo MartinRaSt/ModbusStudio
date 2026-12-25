@@ -3,6 +3,7 @@ package cz.radvansky.modbusstudio.storage
 
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
+import cz.radvansky.modbusstudio.model.SmtpConfig
 import cz.radvansky.modbusstudio.model.WordOrder
 import org.json.JSONArray
 import org.json.JSONException
@@ -15,6 +16,7 @@ fun devicesToJson(items: List<DeviceProfile>) = JSONArray().apply {
             put("baudRate", d.baudRate); put("parity", d.parity); put("stopBits", d.stopBits)
             put("wordOrder", d.wordOrder.name); put("note", d.note)
             put("timeoutMs", d.timeoutMs); put("retries", d.retries); put("ignoreEcho", d.ignoreEcho)
+            put("photo", d.photo); put("pdf", d.pdf); put("pdfName", d.pdfName)
         })
     }
 }
@@ -33,9 +35,36 @@ fun devicesFromJson(arr: JSONArray, strict: Boolean = false): List<DeviceProfile
         note = o.text("note", "", strict),
         timeoutMs = o.int("timeoutMs", 1000, strict),
         retries = o.int("retries", 1, strict),
-        ignoreEcho = if (strict) o.getBoolean("ignoreEcho") else o.optBoolean("ignoreEcho", false)
+        ignoreEcho = if (strict) o.getBoolean("ignoreEcho") else o.optBoolean("ignoreEcho", false),
+        // Missing in files made before version 1.5
+        photo = o.optString("photo", ""),
+        pdf = o.optString("pdf", ""),
+        pdfName = o.optString("pdfName", "")
     )
 }
+
+/** Without the folder for exports, which is a permission valid only in this tablet. */
+fun settingsToJson(s: AppSettings) = JSONObject().apply {
+    put("textSize", s.textSize.name); put("theme", s.theme.name); put("recordToFile", s.recordToFile)
+    put("network", s.network); put("networkHost", s.networkHost); put("networkPort", s.networkPort)
+}
+
+fun settingsFromJson(o: JSONObject) = AppSettings(
+    textSize = TextSize.valueOf(o.getString("textSize")), theme = ThemeMode.valueOf(o.getString("theme")), recordToFile = o.getBoolean("recordToFile"),
+    network = o.getBoolean("network"), networkHost = o.getString("networkHost"),
+    networkPort = o.getInt("networkPort").also { require(it in 0..65535) }
+)
+
+/** Without the password. */
+fun smtpToJson(cfg: SmtpConfig) = JSONObject().apply {
+    put("host", cfg.host); put("port", cfg.port); put("username", cfg.username); put("fromAddress", cfg.fromAddress)
+    put("toAddress", cfg.toAddress); put("useStartTls", cfg.useStartTls)
+}
+
+fun smtpFromJson(o: JSONObject, password: String = "") = SmtpConfig(
+    host = o.optString("host", ""), port = o.optInt("port", 587), username = o.optString("username", ""), password = password,
+    fromAddress = o.optString("fromAddress", ""), toAddress = o.optString("toAddress", ""), useStartTls = o.optBoolean("useStartTls", true)
+)
 
 fun macrosToJson(items: List<MacroDefinition>) = JSONArray().apply {
     items.forEach { m ->

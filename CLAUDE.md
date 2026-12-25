@@ -24,7 +24,8 @@ Must build in Android Studio 2026.2.2, whose bundled JDK is 25 (needs Gradle 9.1
 - `protocol/` and `session/` are free of Android dependencies; keep them so, they are what the JVM tests cover.
 - Errors are enums (`InputError`, `ModbusError`) translated in the UI. User texts exist in both `values/` and `values-cs/`; users are older people, so plain words, and the shared large controls from `ui/Components.kt`.
 - Never repeat a write automatically, never truncate a value, never show a failed read as a number.
-- Adding a field to a model in `Models.kt` also requires changing its load and save function in `StudioRepository`.
+- Adding a field to a device or macro in `Models.kt` also requires: a new item at the end of `MIGRATIONS` and the read and write functions in `StudioDatabase.kt`, and the JSON functions in `StudioJson.kt` with a default, so that older backups can be restored. Never edit a released migration.
+- After changing the storage run `gradlew.bat :app:connectedDebugAndroidTest` (needs a tablet, uses only the debug app).
 - The version code is the number of git commits. The signing key is outside the repository (`documentation/release.md`); never copy it in.
 - Files start with a `// File:` path comment. In XML it must come after the `<?xml ?>` declaration, otherwise the build fails.
 

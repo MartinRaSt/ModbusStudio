@@ -25,13 +25,22 @@ StudioViewModel -> ModbusSession -> ModbusTransport: UsbTransport, TcpTransport 
   slave for something else. `UsbTransportTest` runs it over a fake port.
 - `MacroScript.kt` parses the whole script before anything is sent. `MacroRunner` runs the cycles,
   `ValueRun` holds the samples for the Values screen; the CSV file gets every cycle.
-- `StudioRepository` stores JSON files atomically; new fields need a default in the load function.
-  `Backup.kt` checks a backup completely before it replaces anything.
+- Devices and macros are in SQLite (`StudioDatabase.kt`). A change of the tables is a new item in
+  `MIGRATIONS`; Android runs all missing items in one transaction, after a copy of the database was made
+  (`studio.db.v1` and so on). A damaged database is never deleted. Version 1.5 took the data over from
+  `devices.json` and `macros.json`, which stay in place.
+- Photos and PDF files are in `files/attachments`, the database holds their names. A file never
+  changes; files no device uses are deleted at start when they are more than a day old.
+- A backup is a ZIP: `attachments/`, `logs/`, `values/` and, last, `backup.json` with devices, macros and
+  settings. `StudioRepository.openBackup` unpacks and checks all of it before anything is replaced.
+  Older backups, a JSON file only, can be restored too.
 - Macros stop when the app goes to the background (`MainActivity.onStop`), because Android may
   freeze it and continue much later.
 
 ## Known limitations
 
+- One photo and one PDF per device. PDF files locked with a password are refused.
+- A backup can have at most 2 GB.
 - Network converters that only pass RTU bytes through a TCP port are not supported, only Modbus TCP.
 - On a tablet with mobile data Android may not use a Wi-Fi without internet for the connection.
 - An answer that arrives after the timeout, during a retry, can be taken for the answer to the

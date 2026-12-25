@@ -77,6 +77,12 @@ Touch the chart to see exact values; touch a name under it to hide a line. A fai
 in the chart and a word in the table, never a zero. Every run is saved to a CSV file, which can be
 shared or e-mailed; the chart can be shared as a picture.
 
+## Photo and description of a device
+
+When you add or edit a device, you can take or choose a **photo** and choose a **PDF** with its description.
+Both are copied to the app, so the originals can be deleted. The list of devices shows a small photo;
+touch it to enlarge it. **Description (PDF)** opens the document. Zoom with two fingers, move with one.
+
 ## Finding a device
 
 On **Devices**, **Test the connection** asks the selected device for one register. **Search for devices**
@@ -90,7 +96,12 @@ as the timeout of the device says. Only reads are sent.
 ## Data and backup
 
 In **Settings**: the location of the files, export to a folder of your choice (also a USB stick or
-SD card), deleting old recordings, and backup of devices and macros to one file. Restoring
-replaces the current devices and macros. Uninstalling the app deletes its files, so export first.
+SD card), deleting old recordings, and a complete backup.
+
+**Save backup** writes everything to one ZIP file: devices with photos and PDF, macros, recordings,
+measured values and settings. Copy it to another tablet and use **Restore backup** there. Restoring
+replaces devices, macros and settings and disconnects the converter; recordings are only added. The file
+is checked first, a damaged one changes nothing. Uninstalling the app deletes its data, so save a
+backup first.
 
 The SMTP password is encrypted by the tablet and is not part of the backup. Use an app password.

@@ -65,7 +65,7 @@ fun SettingsScreen(vm: StudioViewModel) {
 @Composable
 private fun ConnectionSection(vm: StudioViewModel) = Section(stringResource(R.string.settings_connection)) {
     val s = vm.settings
-    var port by rememberSaveable { mutableStateOf(s.networkPort.toString()) }
+    var port by rememberSaveable(vm.restores) { mutableStateOf(s.networkPort.toString()) }
     if (vm.connection != Connection.DISCONNECTED) {
         Text(stringResource(R.string.settings_connection_locked))
         return@Section
@@ -208,27 +208,27 @@ class DataViewModel : ViewModel() {
     }
 
     fun saveBackup(vm: StudioViewModel, resolver: ContentResolver, target: Uri) {
-        val backup = Backup(vm.devices, vm.macros)
+        val backup = Backup(vm.devices, vm.macros, vm.settings, vm.smtp)
         start(vm, R.string.settings_backup_failed) {
-            writeDocument(resolver, target, backupText(backup))
+            writeDocument(resolver, target) { vm.repo.writeBackup(it, backup) }
             UiText(R.string.settings_backup_done, backup.devices.size, backup.macros.size)
         }
     }
 
     fun openBackup(vm: StudioViewModel, resolver: ContentResolver, source: Uri) = start(vm, R.string.settings_restore_unreadable) {
-        toRestore = parseBackup((resolver.openInputStream(source) ?: throw IOException(source.toString())).use(::readBackup))
+        toRestore = (resolver.openInputStream(source) ?: throw IOException(source.toString())).use(vm.repo::openBackup)
         null
     }
 
-    /** On the main thread like every other save, so nothing can change the devices in the meantime. */
-    fun restore(vm: StudioViewModel, backup: Backup) {
-        vm.message = if (vm.busy) UiText(R.string.settings_restore_busy, isError = true) else try {
-            vm.repo.restore(backup)
-            vm.reloadData()
+    fun restore(vm: StudioViewModel, backup: Backup) = start(vm, R.string.settings_restore_failed) {
+        // On the main thread like every other save, so nothing can change the devices in the meantime
+        val restored = withContext(Dispatchers.Main) { if (vm.busy) false else { vm.restore(backup); true } }
+        if (!restored) UiText(R.string.settings_restore_busy, isError = true) else try {
+            vm.repo.restoreRecordings(backup)
             UiText(R.string.settings_restore_done, backup.devices.size, backup.macros.size)
         } catch (e: IOException) {
-            Log.w("Settings", "Restore failed", e)
-            UiText(R.string.settings_restore_failed, isError = true)
+            Log.w("Settings", "Recordings were not restored", e)
+            UiText(R.string.settings_restore_partial, isError = true)
         }
     }
 }
@@ -259,7 +259,7 @@ private fun DataSection(vm: StudioViewModel, data: DataViewModel) {
             vm.message = UiText(R.string.settings_folder_refused, isError = true)
         }
     }
-    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+    val createBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
         if (it != null) data.saveBackup(vm, resolver, it)
     }
     val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
@@ -300,9 +300,9 @@ private fun DataSection(vm: StudioViewModel, data: DataViewModel) {
         Text(stringResource(R.string.settings_backup_help))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BigOutlinedButton(stringResource(R.string.settings_backup_button), {
-                createBackup.open("modbus-studio-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.json")
+                createBackup.open("modbus-studio-backup-${SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())}.zip")
             }, enabled = ready)
-            // Other apps often do not know the type of a JSON file, so all files are offered
+            // Older backups are JSON files, whose type other apps often do not know, so all files are offered
             BigOutlinedButton(stringResource(R.string.settings_restore_button), { openBackup.open(arrayOf("*/*")) }, enabled = ready && !vm.busy)
         }
         if (vm.busy) Text(stringResource(R.string.settings_restore_busy))
@@ -326,14 +326,14 @@ private fun DataSection(vm: StudioViewModel, data: DataViewModel) {
 
 @Composable
 private fun MailSection(vm: StudioViewModel) {
-    var host by rememberSaveable { mutableStateOf(vm.smtp.host) }
-    var port by rememberSaveable { mutableStateOf(vm.smtp.port.toString()) }
-    var startTls by rememberSaveable { mutableStateOf(vm.smtp.useStartTls) }
-    var username by rememberSaveable { mutableStateOf(vm.smtp.username) }
-    var password by rememberSaveable { mutableStateOf(vm.smtp.password) }
-    var showPassword by rememberSaveable { mutableStateOf(false) }
-    var from by rememberSaveable { mutableStateOf(vm.smtp.fromAddress) }
-    var to by rememberSaveable { mutableStateOf(vm.smtp.toAddress) }
+    var host by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.host) }
+    var port by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.port.toString()) }
+    var startTls by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.useStartTls) }
+    var username by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.username) }
+    var password by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.password) }
+    var showPassword by rememberSaveable(vm.restores) { mutableStateOf(false) }
+    var from by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.fromAddress) }
+    var to by rememberSaveable(vm.restores) { mutableStateOf(vm.smtp.toAddress) }
 
     val portValue = port.trim().toIntOrNull()?.takeIf { it in 1..65535 }
     val edited = portValue?.let { SmtpConfig(host.trim(), it, username.trim(), password, from.trim(), to.trim(), startTls) }

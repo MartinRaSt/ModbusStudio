@@ -15,7 +15,12 @@ data class DeviceProfile(
     val note: String = "",
     val timeoutMs: Int = 1000,
     val retries: Int = 1,
-    val ignoreEcho: Boolean = false
+    val ignoreEcho: Boolean = false,
+    /** Names of files in Attachments, empty when there is none. */
+    val photo: String = "",
+    val pdf: String = "",
+    /** The original name of the PDF, for the user. */
+    val pdfName: String = ""
 )
 
 data class MacroDefinition(

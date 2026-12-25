@@ -8,9 +8,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.crypto.KeyGenerator
 
 class StorageTest {
@@ -34,7 +37,8 @@ class StorageTest {
         val wrong = listOf(
             device.copy(id = " "), device.copy(slaveId = 0), device.copy(slaveId = 248), device.copy(baudRate = 299), device.copy(baudRate = 1_000_001),
             device.copy(parity = -1), device.copy(parity = 3), device.copy(stopBits = 0), device.copy(stopBits = 3),
-            device.copy(timeoutMs = 49), device.copy(timeoutMs = 60_001), device.copy(retries = -1), device.copy(retries = 11)
+            device.copy(timeoutMs = 49), device.copy(timeoutMs = 60_001), device.copy(retries = -1), device.copy(retries = 11),
+            device.copy(photo = "../a.jpg"), device.copy(photo = "a.pdf"), device.copy(pdf = "a/b.pdf")
         )
         for (d in wrong) assertEquals(d.toString(), "Pump", check(d, macro.copy(deviceId = null)))
         assertEquals("Second", invalidItem(Backup(listOf(device, device.copy(name = "Second")), emptyList())))
@@ -53,6 +57,33 @@ class StorageTest {
         val limit = 5 * 1024 * 1024
         assertEquals(limit, readBackup(ByteArrayInputStream(ByteArray(limit) { 32 })).length)
         assertThrows(BackupException::class.java) { readBackup(ByteArrayInputStream(ByteArray(limit + 1))) }
+    }
+
+    private fun zip(vararg entries: Pair<String, String>) = ByteArrayOutputStream().also { out ->
+        ZipOutputStream(out).use { z -> for ((name, text) in entries) { z.putNextEntry(ZipEntry(name)); z.write(text.toByteArray()) } }
+    }.toByteArray()
+
+    @Test fun archiveKeepsTextFilesAndTheirTime() {
+        val photo = folder.newFile("a-1.jpg").apply { writeText("photo") }
+        val log = folder.newFile("modbus_1.csv").apply { writeText("log"); setLastModified(1_700_000_000_000) }
+        val out = ByteArrayOutputStream()
+        writeArchive(out, "text", listOf("attachments" to photo, "logs" to log))
+        val dir = folder.newFolder()
+        assertEquals("text", readArchive(ByteArrayInputStream(out.toByteArray()), dir))
+        assertEquals("photo", File(dir, "attachments/a-1.jpg").readText())
+        assertEquals(1_700_000_000_000, File(dir, "logs/modbus_1.csv").lastModified())
+        assertEquals("{}", readArchive(ByteArrayInputStream("{}".toByteArray()), dir))
+    }
+
+    @Test fun archiveCannotWriteOutsideItsFolder() {
+        val dir = File(folder.newFolder(), "in")
+        for (name in listOf("../x.jpg", "attachments/../../x.jpg", "attachments/x.exe", "/x.csv")) assertEquals("t", readArchive(ByteArrayInputStream(zip(name to "x", "backup.json" to "t")), dir))
+        assertEquals(emptyList<File>(), dir.parentFile!!.walk().filter { it.isFile }.toList())
+    }
+
+    @Test fun unfinishedOrTooBigArchiveIsRefused() {
+        assertThrows(BackupException::class.java) { readArchive(ByteArrayInputStream(zip("logs/a.csv" to "x")), folder.newFolder()) }
+        assertThrows(BackupException::class.java) { readArchive(ByteArrayInputStream(zip("logs/a.csv" to "12345", "backup.json" to "t")), folder.newFolder(), maxTotal = 4) }
     }
 
     @Test fun encryptsThePassword() {

@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Application
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,8 +34,10 @@ import cz.radvansky.modbusstudio.protocol.toHex
 import cz.radvansky.modbusstudio.session.CommEvent
 import cz.radvansky.modbusstudio.session.ModbusSession
 import cz.radvansky.modbusstudio.storage.AppSettings
+import cz.radvansky.modbusstudio.storage.Backup
 import cz.radvansky.modbusstudio.storage.SettingsStore
 import cz.radvansky.modbusstudio.storage.StudioRepository
+import cz.radvansky.modbusstudio.storage.attachments
 import cz.radvansky.modbusstudio.transport.NoConverterException
 import cz.radvansky.modbusstudio.transport.PermissionDeniedException
 import cz.radvansky.modbusstudio.transport.SimulatedTransport
@@ -306,8 +309,23 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Loads devices and macros again after they were restored from a backup. */
-    fun reloadData() {
+    /** Grows with every restored backup, so that forms read their values again. */
+    var restores by mutableIntStateOf(0)
+        private set
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) { repo.attachments.deleteUnused(repo.loadDevices().flatMap { it.attachments }.toSet()) }
+    }
+
+    /** Replaces devices, macros and settings. Throws IOException and changes nothing when the devices cannot be saved. */
+    fun restore(backup: Backup) {
+        repo.restore(backup)
+        // The connection belongs to the old settings
+        if (connection != Connection.DISCONNECTED) disconnect()
+        backup.settings?.let { updateSettings(it.copy(exportFolder = settings.exportFolder)) }
+        // The password is not in the backup; the present one is kept for the same account
+        backup.smtp?.let { updateSmtp(it.copy(password = if (it.host == smtp.host && it.username == smtp.username) smtp.password else "")) }
+        restores++
         devices = repo.loadDevices()
         macros = repo.loadMacros()
         if (selectedDevice == null) selectedDeviceId = devices.firstOrNull()?.id ?: ""
@@ -337,8 +355,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         devices = devices.filter { it.id != id }
         macros = macros.filter { it.deviceId != id }
         if (selectedDeviceId == id) selectedDeviceId = devices.firstOrNull()?.id ?: ""
-        persist { repo.saveDevices(devices) }
-        persist { repo.saveMacros(macros) }
+        persist { repo.save(devices, macros) }
     }
 
     /** Returns the id of the macro. */

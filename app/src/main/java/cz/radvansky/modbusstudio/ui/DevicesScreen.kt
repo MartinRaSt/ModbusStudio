@@ -4,6 +4,8 @@ package cz.radvansky.modbusstudio.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -52,6 +54,8 @@ fun DevicesScreen(vm: StudioViewModel) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pdfId by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (editing) return DeviceEditor(vm, vm.devices.find { it.id == editId }) { editing = false }
 
@@ -76,16 +80,18 @@ fun DevicesScreen(vm: StudioViewModel) {
                         val name = stringResource(R.string.scan_name, address)
                         BigButton(stringResource(R.string.scan_add, address), {
                             // Speed and parity are those the device has just answered with
-                            vm.selectedDevice?.let { vm.saveDevice(it.copy(id = UUID.randomUUID().toString(), slaveId = address, name = name, note = "")) }
+                            vm.selectedDevice?.let { vm.saveDevice(it.copy(id = UUID.randomUUID().toString(), slaveId = address, name = name, note = "", photo = "", pdf = "", pdfName = "")) }
                         }, enabled = !vm.busy)
                     }
                 }
             }
         }
         items(vm.devices, key = { it.id }) { d ->
-            DeviceCard(vm, d, onEdit = { editId = d.id; editing = true }, onDelete = { deleteId = d.id })
+            DeviceCard(vm, d, onPhoto = { photoId = d.id }, onPdf = { pdfId = d.id }, onEdit = { editId = d.id; editing = true }, onDelete = { deleteId = d.id })
         }
     }
+    vm.devices.find { it.id == photoId && it.photo.isNotEmpty() }?.let { d -> PhotoViewer(d.name, vm.repo.attachments.file(d.photo)) { photoId = null } }
+    vm.devices.find { it.id == pdfId && it.pdf.isNotEmpty() }?.let { d -> PdfViewer(d.name + ": " + d.pdfName, vm.repo.attachments.file(d.pdf)) { pdfId = null } }
     vm.devices.find { it.id == deleteId }?.let { d ->
         ConfirmDialog(
             stringResource(R.string.device_delete_title),
@@ -97,15 +103,21 @@ fun DevicesScreen(vm: StudioViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceCard(vm: StudioViewModel, d: DeviceProfile, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun DeviceCard(vm: StudioViewModel, d: DeviceProfile, onPhoto: () -> Unit, onPdf: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val selected = d.id == vm.selectedDeviceId
     val frame = if (selected) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, CardDefaults.shape) else Modifier
     Section(d.name, frame.clip(CardDefaults.shape).selectable(selected, enabled = !vm.busy, role = Role.RadioButton) { vm.selectDevice(d.id) }) {
-        if (selected) Text(stringResource(R.string.device_selected), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.device_summary, d.slaveId, d.baudRate, stringResource(parityName(d.parity)), d.stopBits))
-        Text(stringResource(R.string.device_summary_order, stringResource(wordOrderName(d.wordOrder))))
-        if (d.note.isNotBlank()) Text(d.note)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (d.photo.isNotEmpty()) Thumbnail(vm.repo.attachments.file(d.photo), Modifier.size(140.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onPhoto))
+            Column(Modifier.weight(1f), Arrangement.spacedBy(12.dp)) {
+                if (selected) Text(stringResource(R.string.device_selected), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.device_summary, d.slaveId, d.baudRate, stringResource(parityName(d.parity)), d.stopBits))
+                Text(stringResource(R.string.device_summary_order, stringResource(wordOrderName(d.wordOrder))))
+                if (d.note.isNotBlank()) Text(d.note)
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (d.pdf.isNotEmpty()) BigOutlinedButton(stringResource(R.string.pdf_open), onPdf)
             BigOutlinedButton(stringResource(R.string.edit), onEdit, enabled = !vm.busy)
             BigOutlinedButton(stringResource(R.string.delete), onDelete, enabled = !vm.busy)
         }
@@ -128,6 +140,9 @@ private fun DeviceEditor(vm: StudioViewModel, device: DeviceProfile?, onClose: (
     var retries by rememberSaveable { mutableStateOf(start.retries.toString()) }
     var ignoreEcho by rememberSaveable { mutableStateOf(start.ignoreEcho) }
     var note by rememberSaveable { mutableStateOf(start.note) }
+    var photo by rememberSaveable { mutableStateOf(start.photo) }
+    var pdf by rememberSaveable { mutableStateOf(start.pdf) }
+    var pdfName by rememberSaveable { mutableStateOf(start.pdfName) }
     var saveTried by rememberSaveable { mutableStateOf(false) }
 
     val addressValue = numberIn(address, 1..247)
@@ -140,7 +155,8 @@ private fun DeviceEditor(vm: StudioViewModel, device: DeviceProfile?, onClose: (
         timeoutValue == null || retriesValue == null
     ) null else DeviceProfile(
         id = start.id, slaveId = addressValue, name = name.trim(), baudRate = baudValue, parity = parity, stopBits = stopBits,
-        wordOrder = wordOrder, note = note.trim(), timeoutMs = timeoutValue, retries = retriesValue, ignoreEcho = ignoreEcho
+        wordOrder = wordOrder, note = note.trim(), timeoutMs = timeoutValue, retries = retriesValue, ignoreEcho = ignoreEcho,
+        photo = photo, pdf = pdf, pdfName = pdfName
     )
 
     BackHandler(onBack = onClose)
@@ -178,6 +194,7 @@ private fun DeviceEditor(vm: StudioViewModel, device: DeviceProfile?, onClose: (
             )
             BigSwitch(stringResource(R.string.device_echo), ignoreEcho, { ignoreEcho = it })
             BigField(stringResource(R.string.device_note), note, { note = it }, singleLine = false)
+            AttachmentFields(vm, photo, { photo = it }, pdfName, { file, title -> pdf = file; pdfName = title })
             if (saveTried && edited == null) ErrorText(R.string.device_error_save)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton(stringResource(R.string.save), {
