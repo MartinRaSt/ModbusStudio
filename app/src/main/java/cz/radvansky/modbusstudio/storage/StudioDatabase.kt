@@ -8,6 +8,7 @@ import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
+import cz.radvansky.modbusstudio.model.Attachment
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.WordOrder
@@ -27,6 +28,23 @@ internal val MIGRATIONS: List<List<String>> = listOf(
         """CREATE TABLE macros (
             id TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, device_id TEXT,
             script TEXT NOT NULL, repeat_count INTEGER NOT NULL, interval_ms INTEGER NOT NULL)"""
+    ),
+    // Any number of photos and documents instead of one photo and one PDF.
+    // The table is copied because SQLite in Android 10 cannot drop a column.
+    listOf(
+        """CREATE TABLE attachments (
+            device_id TEXT NOT NULL, position INTEGER NOT NULL, file TEXT NOT NULL, note TEXT NOT NULL,
+            PRIMARY KEY (device_id, position))""",
+        "INSERT INTO attachments SELECT id, 0, photo, '' FROM devices WHERE photo <> ''",
+        "INSERT INTO attachments SELECT id, 1, pdf, pdf_name FROM devices WHERE pdf <> ''",
+        """CREATE TABLE devices_new (
+            id TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL, slave_id INTEGER NOT NULL, name TEXT NOT NULL,
+            baud_rate INTEGER NOT NULL, parity INTEGER NOT NULL, stop_bits INTEGER NOT NULL, word_order TEXT NOT NULL,
+            note TEXT NOT NULL, timeout_ms INTEGER NOT NULL, retries INTEGER NOT NULL, ignore_echo INTEGER NOT NULL)""",
+        """INSERT INTO devices_new SELECT id, position, slave_id, name, baud_rate, parity, stop_bits, word_order,
+            note, timeout_ms, retries, ignore_echo FROM devices""",
+        "DROP TABLE devices",
+        "ALTER TABLE devices_new RENAME TO devices"
     )
 )
 
@@ -60,14 +78,17 @@ class StudioDatabase internal constructor(
 }
 
 internal fun SQLiteDatabase.replaceDevices(items: List<DeviceProfile>) {
+    delete("attachments", null, null)
     delete("devices", null, null)
     items.forEachIndexed { i, d ->
         insertOrThrow("devices", null, ContentValues().apply {
             put("id", d.id); put("position", i); put("slave_id", d.slaveId); put("name", d.name)
             put("baud_rate", d.baudRate); put("parity", d.parity); put("stop_bits", d.stopBits); put("word_order", d.wordOrder.name)
             put("note", d.note); put("timeout_ms", d.timeoutMs); put("retries", d.retries); put("ignore_echo", d.ignoreEcho)
-            put("photo", d.photo); put("pdf", d.pdf); put("pdf_name", d.pdfName)
         })
+        d.attachments.forEachIndexed { n, a ->
+            insertOrThrow("attachments", null, ContentValues().apply { put("device_id", d.id); put("position", n); put("file", a.file); put("note", a.note) })
+        }
     }
 }
 
@@ -81,13 +102,17 @@ internal fun SQLiteDatabase.replaceMacros(items: List<MacroDefinition>) {
     }
 }
 
-internal fun SQLiteDatabase.devices(): List<DeviceProfile> = all("devices") {
+internal fun SQLiteDatabase.devices(): List<DeviceProfile> {
+    val attachments = all("attachments") { text("device_id") to Attachment(text("file"), text("note")) }.groupBy({ it.first }, { it.second })
+    return all("devices") { device(attachments[text("id")].orEmpty()) }
+}
+
+private fun Cursor.device(attachments: List<Attachment>) =
     DeviceProfile(
         id = text("id"), slaveId = int("slave_id"), name = text("name"), baudRate = int("baud_rate"), parity = int("parity"),
         stopBits = int("stop_bits"), wordOrder = WordOrder.valueOf(text("word_order")), note = text("note"), timeoutMs = int("timeout_ms"),
-        retries = int("retries"), ignoreEcho = int("ignore_echo") != 0, photo = text("photo"), pdf = text("pdf"), pdfName = text("pdf_name")
+        retries = int("retries"), ignoreEcho = int("ignore_echo") != 0, attachments = attachments
     )
-}
 
 internal fun SQLiteDatabase.macros(): List<MacroDefinition> = all("macros") {
     MacroDefinition(

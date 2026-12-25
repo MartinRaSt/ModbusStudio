@@ -1,6 +1,7 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/storage/StudioJson.kt
 package cz.radvansky.modbusstudio.storage
 
+import cz.radvansky.modbusstudio.model.Attachment
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.SmtpConfig
@@ -16,7 +17,7 @@ fun devicesToJson(items: List<DeviceProfile>) = JSONArray().apply {
             put("baudRate", d.baudRate); put("parity", d.parity); put("stopBits", d.stopBits)
             put("wordOrder", d.wordOrder.name); put("note", d.note)
             put("timeoutMs", d.timeoutMs); put("retries", d.retries); put("ignoreEcho", d.ignoreEcho)
-            put("photo", d.photo); put("pdf", d.pdf); put("pdfName", d.pdfName)
+            put("attachments", JSONArray().apply { d.attachments.forEach { put(JSONObject().put("file", it.file).put("note", it.note)) } })
         })
     }
 }
@@ -36,11 +37,15 @@ fun devicesFromJson(arr: JSONArray, strict: Boolean = false): List<DeviceProfile
         timeoutMs = o.int("timeoutMs", 1000, strict),
         retries = o.int("retries", 1, strict),
         ignoreEcho = if (strict) o.getBoolean("ignoreEcho") else o.optBoolean("ignoreEcho", false),
-        // Missing in files made before version 1.5
-        photo = o.optString("photo", ""),
-        pdf = o.optString("pdf", ""),
-        pdfName = o.optString("pdfName", "")
+        attachments = attachments(o)
     )
+}
+
+/** Version 1.5 had one photo and one PDF, older ones nothing. */
+private fun attachments(o: JSONObject): List<Attachment> {
+    if (!o.has("attachments")) return listOf(Attachment(o.optString("photo", "")), Attachment(o.optString("pdf", ""), o.optString("pdfName", ""))).filter { it.file.isNotEmpty() }
+    val items = o.getJSONArray("attachments")
+    return List(items.length()) { i -> items.getJSONObject(i).let { Attachment(it.getString("file"), it.getString("note")) } }
 }
 
 /** Without the folder for exports, which is a permission valid only in this tablet. */

@@ -4,13 +4,19 @@ package cz.radvansky.modbusstudio.ui
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.net.Uri
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,15 +31,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import cz.radvansky.modbusstudio.R
+import cz.radvansky.modbusstudio.model.Attachment
+import cz.radvansky.modbusstudio.storage.Attachments
 import cz.radvansky.modbusstudio.storage.PdfPage
 import cz.radvansky.modbusstudio.storage.decode
 import cz.radvansky.modbusstudio.storage.pdfPage
-import kotlinx.coroutines.CancellationException
+import cz.radvansky.modbusstudio.storage.readText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,23 +72,64 @@ fun Thumbnail(file: File, modifier: Modifier) = Box(modifier, Alignment.Center) 
 }
 
 @Composable
-fun PhotoViewer(title: String, file: File, onClose: () -> Unit) = Viewer(title, onClose) {
-    Picture(rememberPicture(file, FULL_SIDE), Modifier.weight(1f))
+fun PhotosViewer(title: String, photos: List<Attachment>, files: Attachments, onClose: () -> Unit) {
+    var index by rememberSaveable { mutableIntStateOf(0) }
+    val photo = photos[index.coerceAtMost(photos.lastIndex)]
+    Viewer(title, onClose) {
+        if (photo.note.isNotBlank()) Text(photo.note, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Picture(rememberPicture(files.file(photo.file), FULL_SIDE), Modifier.weight(1f))
+        Pager(R.string.photo_number, index, photos.size) { index = it }
+    }
+}
+
+/** A single document opens at once, more of them are offered in a list. */
+@Composable
+fun DocumentsViewer(title: String, documents: List<Attachment>, files: Attachments, onClose: () -> Unit) {
+    var opened by rememberSaveable { mutableStateOf(documents.singleOrNull()?.file) }
+    val document = documents.find { it.file == opened }
+    if (document == null) return Viewer(title, onClose) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+            for (d in documents) BigOutlinedButton(documentName(d), { opened = d.file }, Modifier.fillMaxWidth())
+        }
+    }
+    val close = { if (documents.size == 1) onClose() else opened = null }
+    val file = files.file(document.file)
+    if (file.extension == "pdf") PdfViewer(documentName(document), file, close) else TextViewer(documentName(document), file, close)
 }
 
 @Composable
-fun PdfViewer(title: String, file: File, onClose: () -> Unit) {
+private fun documentName(document: Attachment) = document.note.ifBlank { stringResource(R.string.document_unnamed) }
+
+@Composable
+private fun PdfViewer(title: String, file: File, onClose: () -> Unit) {
     var index by rememberSaveable { mutableIntStateOf(0) }
     val page by produceState<Result<PdfPage>?>(null, file, index) { value = null; value = loadQuietly { pdfPage(file, index) } }
     var count by remember { mutableIntStateOf(0) }
     page?.getOrNull()?.let { count = it.count }
     Viewer(title, onClose) {
         Picture(page?.map { it.bitmap }, Modifier.weight(1f))
-        if (count > 1) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-            BigOutlinedButton(stringResource(R.string.page_previous), { index-- }, enabled = index > 0)
-            Text(stringResource(R.string.page_number, index + 1, count))
-            BigOutlinedButton(stringResource(R.string.page_next), { index++ }, enabled = index < count - 1)
-        }
+        Pager(R.string.page_number, index, count) { index = it }
+    }
+}
+
+@Composable
+private fun TextViewer(title: String, file: File, onClose: () -> Unit) {
+    // Very long lines are divided, one Text with the whole file would be slow
+    val lines by produceState<Result<List<String>>?>(null, file) { value = loadQuietly { readText(file).lines().flatMap { it.chunked(2000).ifEmpty { listOf("") } } } }
+    Viewer(title, onClose) {
+        lines?.fold(
+            { text -> LazyColumn(Modifier.weight(1f).fillMaxWidth()) { items(text) { Text(it, fontFamily = FontFamily.Monospace) } } },
+            { Text(stringResource(R.string.attachment_error), color = MaterialTheme.colorScheme.error) }
+        )
+    }
+}
+
+@Composable
+private fun Pager(@StringRes text: Int, index: Int, count: Int, onIndex: (Int) -> Unit) {
+    if (count > 1) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        BigOutlinedButton(stringResource(R.string.page_previous), { onIndex(index - 1) }, enabled = index > 0)
+        Text(stringResource(text, index + 1, count))
+        BigOutlinedButton(stringResource(R.string.page_next), { onIndex(index + 1) }, enabled = index < count - 1)
     }
 }
 
@@ -123,41 +174,38 @@ private fun Picture(picture: Result<Bitmap>?, modifier: Modifier) = Box(modifier
     }
 }
 
-/** The files are copied at once, but belong to the device only after it is saved. */
+/** The files are copied at once, but belong to the device only after it is saved. [onChange] gets a change of the current list. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AttachmentFields(vm: StudioViewModel, photo: String, onPhoto: (String) -> Unit, pdfName: String, onPdf: (file: String, name: String) -> Unit) {
+fun AttachmentFields(
+    vm: StudioViewModel, items: List<Attachment>, working: Boolean, onWorking: (Boolean) -> Unit, onChange: ((List<Attachment>) -> List<Attachment>) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val files = vm.repo.attachments
-    var working by remember { mutableStateOf(false) }
     // A fixed name: Android may end the app while the camera is open
     val shot = remember { File(vm.repo.shotsDir, "camera.jpg") }
 
-    fun add(error: Int, work: () -> () -> Unit) {
-        working = true
+    /** One wrong file does not stop the others. */
+    fun add(sources: List<Uri>, error: Int, load: (Uri) -> Attachment) {
+        onWorking(true)
         scope.launch {
             try {
-                withContext(Dispatchers.IO) { work() }()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Attachments", "Not added", e)
-                vm.message = UiText(error, isError = true)
+                for (source in sources) loadQuietly { load(source) }.fold({ added -> onChange { it + added } }, { vm.message = UiText(error, isError = true) })
             } finally {
-                working = false
+                onWorking(false)
             }
         }
     }
     val shotUri = remember { FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", shot) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) add(R.string.photo_failed) { files.addPhoto(shotUri).let { name -> shot.delete(); { onPhoto(name) } } }
+        if (taken) add(listOf(shotUri), R.string.photo_failed) { uri -> Attachment(files.addPhoto(uri)).also { shot.delete() } }
     }
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) add(R.string.photo_failed) { files.addPhoto(uri).let { name -> { onPhoto(name) } } }
+    val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        add(uris, R.string.photo_failed) { Attachment(files.addPhoto(it)) }
     }
-    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) add(R.string.pdf_failed) { files.addPdf(uri).let { (file, name) -> { onPdf(file, name) } } }
+    val pickDocuments = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        add(uris, R.string.document_failed, files::addDocument)
     }
     fun <T> ActivityResultLauncher<T>.open(input: T) = try {
         launch(input)
@@ -165,17 +213,25 @@ fun AttachmentFields(vm: StudioViewModel, photo: String, onPhoto: (String) -> Un
         vm.message = UiText(R.string.attachment_no_app, isError = true)
     }
 
-    Text(stringResource(R.string.photo_label), style = MaterialTheme.typography.labelLarge)
+    @Composable
+    fun NoteAndRemove(item: Attachment, label: Int, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(8.dp)) {
+        BigField(stringResource(label), item.note, { note -> onChange { all -> all.map { if (it.file == item.file) it.copy(note = note) else it } } }, singleLine = false)
+        BigOutlinedButton(stringResource(R.string.attachment_remove), { onChange { all -> all.filter { it.file != item.file } } })
+    }
+
+    Text(stringResource(R.string.photo_label), style = MaterialTheme.typography.titleMedium)
+    for (item in items.filter { it.isPhoto }) key(item.file) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Thumbnail(files.file(item.file), Modifier.size(140.dp))
+            NoteAndRemove(item, R.string.photo_note, Modifier.weight(1f))
+        }
+    }
     FlowFields {
-        if (photo.isNotEmpty()) Thumbnail(files.file(photo), Modifier.size(120.dp))
         BigOutlinedButton(stringResource(R.string.photo_take), { camera.open(shotUri) }, enabled = !working)
-        BigOutlinedButton(stringResource(R.string.photo_choose), { pickPhoto.open(arrayOf("image/*")) }, enabled = !working)
-        if (photo.isNotEmpty()) BigOutlinedButton(stringResource(R.string.photo_remove), { onPhoto("") }, enabled = !working)
+        BigOutlinedButton(stringResource(R.string.photo_choose), { pickPhotos.open(arrayOf("image/*")) }, enabled = !working)
     }
-    Text(stringResource(R.string.pdf_label) + if (pdfName.isEmpty()) "" else ": $pdfName", style = MaterialTheme.typography.labelLarge)
-    FlowFields {
-        BigOutlinedButton(stringResource(R.string.pdf_choose), { pickPdf.open(arrayOf("application/pdf")) }, enabled = !working)
-        if (pdfName.isNotEmpty()) BigOutlinedButton(stringResource(R.string.pdf_remove), { onPdf("", "") }, enabled = !working)
-    }
+    Text(stringResource(R.string.document_label), style = MaterialTheme.typography.titleMedium)
+    for (item in items.filter { !it.isPhoto }) key(item.file) { NoteAndRemove(item, R.string.document_note, Modifier.fillMaxWidth()) }
+    BigOutlinedButton(stringResource(R.string.document_choose), { pickDocuments.open(arrayOf("application/pdf", "text/*")) }, enabled = !working)
     if (working) Text(stringResource(R.string.settings_data_working))
 }

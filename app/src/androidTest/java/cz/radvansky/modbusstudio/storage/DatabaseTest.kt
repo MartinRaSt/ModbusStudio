@@ -22,7 +22,7 @@ import java.io.IOException
 @RunWith(AndroidJUnit4::class)
 class DatabaseTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val device = DeviceProfile("d1", 205, "Pump", 19200, 2, 2, WordOrder.CDAB, "note", 500, 3, true, "", "", "")
+    private val device = DeviceProfile("d1", 205, "Pump", 19200, 2, 2, WordOrder.CDAB, "note", 500, 3, true)
     private val macro = MacroDefinition("m1", "Read", "d1", "READ_HR @ 1 1", 0, 250)
 
     @Before
@@ -43,7 +43,7 @@ class DatabaseTest {
 
     @Test
     fun everythingIsReadAsItWasSaved() {
-        val devices = listOf(device.copy(id = "z", photo = "p.jpg", pdf = "a.pdf", pdfName = "Manual 'x'.pdf"), device)
+        val devices = listOf(device.copy(id = "z", attachments = listOf(Attachment("p.jpg"), Attachment("a.pdf", "Manual 'x'.pdf"), Attachment("q.jpg", "back\nside"), Attachment("t.txt"))), device)
         StudioRepository(context).save(devices, listOf(macro, macro.copy(id = "a", deviceId = null)))
         val repo = StudioRepository(context)
         assertEquals(devices, repo.loadDevices())
@@ -68,6 +68,30 @@ class DatabaseTest {
         assertTrue(context.getDatabasePath("t.db.v${MIGRATIONS.size}").exists())
     }
 
+    @Test
+    fun photoAndPdfOfVersion15AreKept() {
+        StudioDatabase(context, "studio.db", MIGRATIONS.take(1)) { db ->
+            db.execSQL("INSERT INTO devices VALUES ('d1', 0, 205, 'Pump', 19200, 2, 2, 'CDAB', 'note', 500, 3, 1, 'p.jpg', 'm.pdf', 'Manual.pdf')")
+            db.execSQL("INSERT INTO devices VALUES ('d2', 1, 205, 'Pump', 19200, 2, 2, 'CDAB', 'note', 500, 3, 1, '', '', '')")
+            db.replaceMacros(listOf(macro))
+        }.use { assertEquals(1, it.writableDatabase.version) }
+        val repo = StudioRepository(context)
+        assertEquals(listOf(device.copy(attachments = listOf(Attachment("p.jpg"), Attachment("m.pdf", "Manual.pdf"))), device.copy(id = "d2")), repo.loadDevices())
+        assertEquals(listOf(macro), repo.loadMacros())
+        assertEquals(MIGRATIONS.size, repo.databaseVersion)
+    }
+
+    @Test
+    fun backupOfVersion15IsRestored() {
+        val repo = StudioRepository(context)
+        val text = """{"format":2,"devices":[{"id":"d1","slaveId":5,"name":"Old","baudRate":9600,"parity":0,"stopBits":1,"wordOrder":"ABCD","note":"","timeoutMs":1000,"retries":1,"ignoreEcho":false,"photo":"p.jpg","pdf":"","pdfName":""}],"macros":[]}"""
+        val photo = File(context.cacheDir, "p.jpg").apply { writeText("x") }
+        val out = ByteArrayOutputStream().also { writeArchive(it, text, listOf("attachments" to photo)) }
+        repo.restore(repo.openBackup(ByteArrayInputStream(out.toByteArray())))
+        assertEquals(listOf(Attachment("p.jpg")), repo.loadDevices().single().attachments)
+        assertTrue(repo.attachments.file("p.jpg").exists())
+    }
+
     private fun source(name: String, write: (java.io.OutputStream) -> Unit): Uri =
         Uri.fromFile(File(context.cacheDir, name).apply { outputStream().use(write) })
 
@@ -78,8 +102,12 @@ class DatabaseTest {
             PdfDocument().run { repeat(2) { finishPage(startPage(PdfDocument.PageInfo.Builder(595, 842, it + 1).create())) }; writeTo(out); close() }
         }
         val first = StudioRepository(context)
-        val saved = device.copy(photo = first.attachments.addPhoto(photo), pdf = first.attachments.addPdf(pdf).first, pdfName = "manual.pdf")
-        assertEquals(2, pdfPage(first.attachments.file(saved.pdf), 1).count)
+        val saved = device.copy(attachments = listOf(
+            Attachment(first.attachments.addPhoto(photo), "front"), first.attachments.addDocument(pdf).copy(note = "manual"),
+            Attachment(first.attachments.addPhoto(photo)), first.attachments.addDocument(source("n.txt") { it.write("text".toByteArray()) })
+        ))
+        assertEquals(listOf("jpg", "pdf", "jpg", "txt"), saved.attachments.map { it.file.substringAfter('.') })
+        assertEquals(2, pdfPage(first.attachments.file(saved.documents.first().file), 1).count)
         first.startNewLog().appendText("line\n")
         val settings = AppSettings(TextSize.LARGEST, ThemeMode.DARK, false, "content://x", true, "192.168.4.10", 8899)
         val out = ByteArrayOutputStream()
@@ -96,7 +124,7 @@ class DatabaseTest {
         assertEquals(listOf(macro), second.loadMacros())
         assertEquals(settings.copy(exportFolder = null), backup.settings)
         assertEquals(SmtpConfig("host", 25, "me"), backup.smtp)
-        assertTrue(saved.attachments.all { second.attachments.file(it).length() > 0 })
+        assertTrue(saved.attachments.all { second.attachments.file(it.file).length() > 0 })
         assertTrue(second.csvFiles(second.logsDir).single().readText().endsWith("line\n"))
     }
 
@@ -106,14 +134,15 @@ class DatabaseTest {
         val old = """{"format":1,"devices":[{"id":"d1","slaveId":5,"name":"Old","baudRate":9600,"parity":0,"stopBits":1,"wordOrder":"ABCD","note":"","timeoutMs":1000,"retries":1,"ignoreEcho":false}],"macros":[]}"""
         repo.restore(repo.openBackup(ByteArrayInputStream(old.toByteArray())))
         assertEquals("Old", repo.loadDevices().single().name)
-        val missing = ByteArrayOutputStream().also { writeArchive(it, backupText(Backup(listOf(device.copy(photo = "gone.jpg")), emptyList())), emptyList()) }
+        val missing = ByteArrayOutputStream().also { writeArchive(it, backupText(Backup(listOf(device.copy(attachments = listOf(Attachment("gone.jpg")))), emptyList())), emptyList()) }
         assertThrows(BackupException::class.java) { repo.openBackup(ByteArrayInputStream(missing.toByteArray())) }
     }
 
     @Test
-    fun damagedPdfIsRefused() {
+    fun damagedDocumentsAreRefused() {
         val repo = StudioRepository(context)
-        assertThrows(IOException::class.java) { repo.attachments.addPdf(source("x.pdf") { it.write("not a pdf".toByteArray()) }) }
+        assertThrows(IOException::class.java) { repo.attachments.addDocument(source("x.pdf") { it.write("%PDF-1.4 damaged".toByteArray()) }) }
+        assertThrows(IOException::class.java) { repo.attachments.addDocument(source("x.txt") { it.write(byteArrayOf(80, 75, 0, 0)) }) }
         assertEquals(0, repo.attachments.dir.listFiles()!!.size)
     }
 }

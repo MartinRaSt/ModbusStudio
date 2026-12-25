@@ -21,7 +21,7 @@ converter connected through USB OTG, or over the network with Modbus TCP. Writte
 | Macros per device: form or script, repetition with an interval, calculations | Done |
 | Values: chart, statistics, table, CSV and picture | Done |
 | Connection test and search for devices on the bus | Done |
-| Photo and PDF description of a device | Done |
+| Photos and documents (PDF, text) of a device, with notes | Done |
 | Export to a chosen folder, deleting old recordings, complete backup to one file | Done |
 
 ## Requirements

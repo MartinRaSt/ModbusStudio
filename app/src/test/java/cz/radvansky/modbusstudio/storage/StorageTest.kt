@@ -1,6 +1,7 @@
 // File: ModbusStudio/app/src/test/java/cz/radvansky/modbusstudio/storage/StorageTest.kt
 package cz.radvansky.modbusstudio.storage
 
+import cz.radvansky.modbusstudio.model.Attachment
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import org.junit.Assert.*
@@ -38,7 +39,7 @@ class StorageTest {
             device.copy(id = " "), device.copy(slaveId = 0), device.copy(slaveId = 248), device.copy(baudRate = 299), device.copy(baudRate = 1_000_001),
             device.copy(parity = -1), device.copy(parity = 3), device.copy(stopBits = 0), device.copy(stopBits = 3),
             device.copy(timeoutMs = 49), device.copy(timeoutMs = 60_001), device.copy(retries = -1), device.copy(retries = 11),
-            device.copy(photo = "../a.jpg"), device.copy(photo = "a.pdf"), device.copy(pdf = "a/b.pdf")
+            device.copy(attachments = listOf(Attachment("../a.jpg"))), device.copy(attachments = listOf(Attachment("a.exe"))), device.copy(attachments = listOf(Attachment("")))
         )
         for (d in wrong) assertEquals(d.toString(), "Pump", check(d, macro.copy(deviceId = null)))
         assertEquals("Second", invalidItem(Backup(listOf(device, device.copy(name = "Second")), emptyList())))
@@ -84,6 +85,14 @@ class StorageTest {
     @Test fun unfinishedOrTooBigArchiveIsRefused() {
         assertThrows(BackupException::class.java) { readArchive(ByteArrayInputStream(zip("logs/a.csv" to "x")), folder.newFolder()) }
         assertThrows(BackupException::class.java) { readArchive(ByteArrayInputStream(zip("logs/a.csv" to "12345", "backup.json" to "t")), folder.newFolder(), maxTotal = 4) }
+    }
+
+    @Test fun textIsReadInCommonEncodings() {
+        val text = "\u010derpadlo \u017elut\u00e9"
+        for (name in listOf("UTF-8", "UTF-16", "windows-1250")) assertEquals(name, text, decodeText(text.toByteArray(charset(name))))
+        assertEquals(text, decodeText("\uFEFF$text".toByteArray()))
+        assertEquals("", decodeText(ByteArray(0)))
+        assertThrows(IOException::class.java) { readText(folder.newFile().apply { writeBytes(byteArrayOf(65, 0, 66)) }) }
     }
 
     @Test fun encryptsThePassword() {

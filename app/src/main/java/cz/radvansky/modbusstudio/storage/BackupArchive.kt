@@ -12,7 +12,7 @@ import java.util.zip.ZipOutputStream
 
 private const val TEXT_ENTRY = "backup.json"
 private const val MAX_TOTAL = 2L * 1024 * 1024 * 1024
-private val FILE_ENTRY = Regex("(attachments/[A-Za-z0-9-]+\\.(jpg|pdf))|((logs|values)/[A-Za-z0-9_-]+\\.csv)")
+private val FILE_ENTRY = Regex("(attachments/[A-Za-z0-9-]+\\.(jpg|pdf|txt))|((logs|values)/[A-Za-z0-9_-]+\\.csv)")
 
 /** [files] are pairs of the folder in the archive and a file. The text is the last, so an unfinished archive has none. */
 fun writeArchive(output: OutputStream, text: String, files: List<Pair<String, File>>) = ZipOutputStream(output.buffered()).use { zip ->

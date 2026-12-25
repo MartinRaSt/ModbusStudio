@@ -37,7 +37,6 @@ import cz.radvansky.modbusstudio.storage.AppSettings
 import cz.radvansky.modbusstudio.storage.Backup
 import cz.radvansky.modbusstudio.storage.SettingsStore
 import cz.radvansky.modbusstudio.storage.StudioRepository
-import cz.radvansky.modbusstudio.storage.attachments
 import cz.radvansky.modbusstudio.transport.NoConverterException
 import cz.radvansky.modbusstudio.transport.PermissionDeniedException
 import cz.radvansky.modbusstudio.transport.SimulatedTransport
@@ -314,7 +313,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
-        viewModelScope.launch(Dispatchers.IO) { repo.attachments.deleteUnused(repo.loadDevices().flatMap { it.attachments }.toSet()) }
+        viewModelScope.launch(Dispatchers.IO) { repo.attachments.deleteUnused(repo.loadDevices().flatMap { it.attachments }.map { it.file }.toSet()) }
     }
 
     /** Replaces devices, macros and settings. Throws IOException and changes nothing when the devices cannot be saved. */

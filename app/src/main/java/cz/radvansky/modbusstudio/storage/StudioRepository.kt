@@ -48,6 +48,10 @@ class StudioRepository(private val context: Context) {
 
     private fun readOld(file: File) = if (file.exists()) JSONArray(AtomicFile(file).readFully().decodeToString()) else null
 
+    val databasePath: String get() = database.readableDatabase.path
+    /** Read from the file, so it is the version really in use. */
+    val databaseVersion: Int get() = database.readableDatabase.version
+
     fun loadDevices(): List<DeviceProfile> = database.readableDatabase.devices()
     fun loadMacros(): List<MacroDefinition> = database.readableDatabase.macros()
 
@@ -75,7 +79,7 @@ class StudioRepository(private val context: Context) {
     /** Everything except the mail password and the folder for exports, which are valid only in this tablet. */
     fun writeBackup(output: OutputStream, backup: Backup) {
         val text = backupText(backup)
-        val used = backup.devices.flatMap { it.attachments }.distinct().map { "attachments" to attachments.file(it) }
+        val used = backup.devices.flatMap { it.attachments }.map { it.file }.distinct().map { "attachments" to attachments.file(it) }
         writeArchive(output, text, used + csvFiles(logsDir).map { "logs" to it } + csvFiles(valuesDir).map { "values" to it })
     }
 
@@ -88,7 +92,7 @@ class StudioRepository(private val context: Context) {
 
     /** Replaces devices and macros with their files, or nothing when it fails. */
     fun restore(backup: Backup) {
-        for (name in backup.devices.flatMap { it.attachments }) {
+        for ((name) in backup.devices.flatMap { it.attachments }) {
             val target = attachments.file(name)
             // The content belongs to the name, so an existing file is the same one
             if (!target.exists() && !File(backup.dir, "attachments/$name").renameTo(target)) throw IOException(name)

@@ -9,17 +9,22 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import cz.radvansky.modbusstudio.model.Attachment
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
 import java.util.UUID
 
 // Enough to read a type label after zooming in, about 1 to 2 MB
 private const val PHOTO_SIDE = 3000
 private const val PAGE_SIDE = 3000
+private const val MAX_TEXT_BYTES = 1024 * 1024
 private const val DAY_MS = 86_400_000L
 
-/** Photos and PDF files of devices. A file never changes after it was added; the database holds its name. */
+/** Photos and documents of devices. A file never changes after it was added; the database holds its name. */
 class Attachments(private val context: Context) {
     val dir = File(context.filesDir, "attachments").apply { mkdirs() }
 
@@ -31,19 +36,24 @@ class Attachments(private val context: Context) {
         return add("jpg") { if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it)) throw IOException("JPEG") }
     }
 
-    /** Returns the file name and the name shown to the user. */
-    fun addPdf(source: Uri): Pair<String, String> {
-        val name = add("pdf") { out -> (context.contentResolver.openInputStream(source) ?: throw IOException(source.toString())).use { it.copyTo(out) } }
+    /** Adds a PDF or a plain text; the content decides, because names and types from other apps are often wrong. */
+    fun addDocument(source: Uri): Attachment {
+        val copy = file(add("tmp") { out -> (context.contentResolver.openInputStream(source) ?: throw IOException(source.toString())).use { it.copyTo(out) } })
         try {
-            // Damaged or locked with a password
-            pdfPage(file(name), 0, 100)
+            val head = ByteArray(1024)
+            val length = copy.inputStream().use { it.read(head) }
+            val isPdf = length > 0 && "%PDF-" in String(head, 0, length, Charsets.ISO_8859_1)
+            // Fails for a PDF that is damaged or locked with a password, and for files that are not a text
+            if (isPdf) pdfPage(copy, 0, 100) else readText(copy)
+            val target = file(copy.nameWithoutExtension + if (isPdf) ".pdf" else ".txt")
+            if (!copy.renameTo(target)) throw IOException(target.name)
+            val title = context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            return Attachment(target.name, title.orEmpty())
         } catch (e: Exception) {
-            file(name).delete()
-            throw IOException("The PDF cannot be opened", e)
+            copy.delete()
+            throw IOException("The document cannot be opened", e)
         }
-        val title = context.contentResolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
-        return name to (title ?: "PDF")
     }
 
     private fun add(extension: String, write: (FileOutputStream) -> Unit): String {
@@ -68,6 +78,24 @@ fun decode(source: ImageDecoder.Source, side: Int): Bitmap = ImageDecoder.decode
     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     val longer = maxOf(info.size.width, info.size.height)
     if (longer > side) decoder.setTargetSize(maxOf(1, info.size.width * side / longer), maxOf(1, info.size.height * side / longer))
+}
+
+fun readText(file: File): String {
+    if (file.length() > MAX_TEXT_BYTES) throw IOException("The text is too long")
+    val text = decodeText(file.readBytes())
+    if ('\u0000' in text) throw IOException("Not a text")
+    return text
+}
+
+/** UTF-8, UTF-16 with a mark at the beginning, otherwise the Czech encoding of older Windows programs. */
+fun decodeText(bytes: ByteArray): String {
+    fun starts(vararg mark: Int) = bytes.size >= mark.size && mark.indices.all { bytes[it] == mark[it].toByte() }
+    if (starts(0xFF, 0xFE) || starts(0xFE, 0xFF)) return bytes.toString(Charsets.UTF_16)
+    return try {
+        Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+    } catch (_: CharacterCodingException) {
+        bytes.toString(Charset.forName("windows-1250"))
+    }
 }
 
 class PdfPage(val bitmap: Bitmap, val count: Int)

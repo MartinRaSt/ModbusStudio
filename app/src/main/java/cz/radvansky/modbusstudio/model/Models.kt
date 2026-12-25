@@ -16,12 +16,16 @@ data class DeviceProfile(
     val timeoutMs: Int = 1000,
     val retries: Int = 1,
     val ignoreEcho: Boolean = false,
-    /** Names of files in Attachments, empty when there is none. */
-    val photo: String = "",
-    val pdf: String = "",
-    /** The original name of the PDF, for the user. */
-    val pdfName: String = ""
-)
+    val attachments: List<Attachment> = emptyList()
+) {
+    val photos get() = attachments.filter { it.isPhoto }
+    val documents get() = attachments.filter { !it.isPhoto }
+}
+
+/** [file] is a name in the folder of attachments, its extension (jpg, pdf, txt) tells the kind. [note] is written by the user. */
+data class Attachment(val file: String, val note: String = "") {
+    val isPhoto get() = file.endsWith(".jpg")
+}
 
 data class MacroDefinition(
     val id: String,

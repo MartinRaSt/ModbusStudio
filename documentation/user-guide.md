@@ -77,11 +77,13 @@ Touch the chart to see exact values; touch a name under it to hide a line. A fai
 in the chart and a word in the table, never a zero. Every run is saved to a CSV file, which can be
 shared or e-mailed; the chart can be shared as a picture.
 
-## Photo and description of a device
+## Photos and documents of a device
 
-When you add or edit a device, you can take or choose a **photo** and choose a **PDF** with its description.
-Both are copied to the app, so the originals can be deleted. The list of devices shows a small photo;
-touch it to enlarge it. **Description (PDF)** opens the document. Zoom with two fingers, move with one.
+When you add or edit a device, you can take or choose **photos** and choose **documents** (PDF or plain text),
+as many as you need, and write a note to each. The **Note** field above them belongs to the whole device.
+Everything is copied to the app, so the originals can be deleted. The list of devices shows the first photo
+small; touch it to see all of them enlarged. **Documents** opens a document or their list. Zoom photos and
+PDF pages with two fingers, move with one.
 
 ## Finding a device
 
@@ -91,14 +93,15 @@ as the timeout of the device says. Only reads are sent.
 
 ## About
 
-**About** in the menu shows the version and the folders with the data.
+**About** in the menu shows the version of the app and of the database, and where the database,
+photos, documents and recordings are stored.
 
 ## Data and backup
 
 In **Settings**: the location of the files, export to a folder of your choice (also a USB stick or
 SD card), deleting old recordings, and a complete backup.
 
-**Save backup** writes everything to one ZIP file: devices with photos and PDF, macros, recordings,
+**Save backup** writes everything to one ZIP file: devices with photos and documents, macros, recordings,
 measured values and settings. Copy it to another tablet and use **Restore backup** there. Restoring
 replaces devices, macros and settings and disconnects the converter; recordings are only added. The file
 is checked first, a damaged one changes nothing. Uninstalling the app deletes its data, so save a

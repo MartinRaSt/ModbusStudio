@@ -12,8 +12,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 
-/** 1 had only devices and macros, 2 is an archive with everything. */
-private const val FORMAT = 2
+/** 1 had only devices and macros, 2 is an archive with everything, 3 has any number of attachments. */
+private const val FORMAT = 3
 private const val MAX_BYTES = 5 * 1024 * 1024
 
 /** [settings] and [smtp] are null in old backups. [dir] has the unpacked files. */
@@ -22,10 +22,7 @@ class Backup(
     val settings: AppSettings? = null, val smtp: SmtpConfig? = null, val dir: File? = null
 )
 
-private val PHOTO_NAME = Regex("([A-Za-z0-9-]+\\.jpg)?")
-private val PDF_NAME = Regex("([A-Za-z0-9-]+\\.pdf)?")
-
-val DeviceProfile.attachments get() = listOf(photo, pdf).filter { it.isNotEmpty() }
+private val ATTACHMENT_NAME = Regex("[A-Za-z0-9-]+\\.(jpg|pdf|txt)")
 
 /** [text] explains the problem to the user and may show [item]. */
 class BackupException(@param:StringRes val text: Int, val item: String = "") : Exception(item)
@@ -55,7 +52,7 @@ fun parseBackup(text: String, dir: File): Backup {
         throw BackupException(R.string.settings_restore_damaged)
     }
     invalidItem(backup)?.let { throw BackupException(R.string.settings_restore_invalid, it) }
-    if (backup.devices.any { d -> d.attachments.any { !File(dir, "attachments/$it").isFile } }) throw BackupException(R.string.settings_restore_damaged)
+    if (backup.devices.any { d -> d.attachments.any { !File(dir, "attachments/${it.file}").isFile } }) throw BackupException(R.string.settings_restore_damaged)
     return backup
 }
 
@@ -67,7 +64,7 @@ fun invalidItem(backup: Backup): String? {
         d.id.isBlank() || !deviceIds.add(d.id) || d.slaveId !in 1..247 || d.baudRate !in 300..1_000_000 || d.parity !in 0..2 ||
             d.stopBits !in 1..2 || d.timeoutMs !in 50..60_000 || d.retries !in 0..10 ||
             // The names become paths
-            !PHOTO_NAME.matches(d.photo) || !PDF_NAME.matches(d.pdf)
+            d.attachments.any { !ATTACHMENT_NAME.matches(it.file) }
     }?.name ?: backup.macros.find { m ->
         m.id.isBlank() || !macroIds.add(m.id) || m.repeat !in 0..1_000_000 || m.intervalMs !in 0..86_400_000 ||
             (m.deviceId != null && m.deviceId !in deviceIds)
