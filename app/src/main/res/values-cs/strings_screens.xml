@@ -10,7 +10,7 @@
     <string name="device_summary">Adresa %1$d, rychlost %2$d, parita: %3$s, stop bity: %4$d</string>
     <string name="device_summary_order">Pořadí slov: %1$s</string>
     <string name="device_delete_title">Smazat toto zařízení?</string>
-    <string name="device_delete_text">Zařízení „%1$s“ bude smazáno i s fotkami, dokumenty a svými makry (počet maker: %2$d). Nelze to vrátit zpět.</string>
+    <string name="device_delete_text">Zařízení „%1$s“ bude smazáno i s fotkami, dokumenty a svými makry (počet maker: %2$d). Záznamy jeho komunikace zůstanou. Nelze to vrátit zpět.</string>
     <string name="device_name">Název</string>
     <string name="device_address">Adresa zařízení (1 až 247)</string>
     <string name="device_baud">Rychlost komunikace (Bd)</string>
@@ -58,13 +58,8 @@
     <string name="settings_theme_system">stejné jako v tabletu</string>
     <string name="settings_theme_light">světlé pozadí</string>
     <string name="settings_theme_dark">tmavé pozadí</string>
-    <string name="settings_log">Záznam komunikace</string>
-    <string name="settings_log_record">Zaznamenávat komunikaci do souboru</string>
-    <string name="settings_log_new">Začít nový soubor záznamu</string>
     <string name="settings_log_share">Sdílet záznam</string>
     <string name="settings_log_mail">Odeslat záznam e-mailem</string>
-    <string name="settings_log_started">Byl založen nový soubor záznamu: %1$s</string>
-    <string name="settings_log_error">Soubor záznamu nelze vytvořit: %1$s</string>
     <string name="settings_log_size">Počet souborů: %1$d, celková velikost: %2$s</string>
     <string name="settings_data">Data a export</string>
     <string name="settings_data_logs">Záznamy komunikace jsou uloženy v této složce:\n%1$s</string>
@@ -130,7 +125,6 @@
     <string name="settings_mail_unsaved">Změny ještě nejsou uloženy.</string>
     <string name="settings_mail_save">Uložit nastavení e-mailu</string>
     <string name="settings_mail_saved">Nastavení e-mailu bylo uloženo.</string>
-    <string name="settings_mail_missing">Nejdříve níže v části E-mail vyplňte a uložte server a adresu „Komu“.</string>
 
     <string name="about_title">O aplikaci</string>
     <string name="about_version">Verze %1$s (sestavení %2$d)</string>
@@ -164,4 +158,20 @@
     <string name="document_unnamed">Dokument bez názvu</string>
     <string name="document_failed">Dokument se nepodařilo přidat. Lze použít jen PDF a prostý text (do 1 MB), ne poškozený nebo zamčený heslem.</string>
     <string name="attachment_remove">Odebrat</string>
+    <string name="nav_logs">Záznamy</string>
+    <string name="logs_all">Všechna zařízení</string>
+    <string name="logs_new">Začít nový záznam</string>
+    <string name="logs_started">Další zpráva založí nový záznam.</string>
+    <string name="logs_none">Zatím tu není žádný záznam. Zapněte zaznamenávání a odešlete příkaz.</string>
+    <string name="logs_open">Otevřít</string>
+    <string name="logs_back">Zpět na seznam</string>
+    <string name="logs_count">Záznamy (%1$d)</string>
+    <string name="logs_unknown_device">Neznámé zařízení</string>
+    <string name="logs_delete_title">Smazat tento záznam?</string>
+    <string name="logs_print">Vytisknout</string>
+    <string name="logs_print_failed">V tomto tabletu nelze tisknout.</string>
+    <string name="logs_save">Uložit kopii</string>
+    <string name="logs_saved">Kopie je uložená.</string>
+    <string name="logs_save_failed">Kopii se nepodařilo uložit.</string>
+    <string name="logs_skipped">Záznam je dlouhý. Zobrazeno je nejnovějších řádků: %1$d, starší jsou jen v souboru: %2$d.</string>
 </resources>

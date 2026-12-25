@@ -117,7 +117,7 @@
     <string name="confirm_write_yes">Write</string>
     <string name="confirm_macro_text">The macro %1$s changes the settings or state of the device.</string>
     <string name="log_title">What is happening on the line</string>
-    <string name="log_record">Record the communication to a file</string>
+    <string name="log_record">Record the communication</string>
     <string name="log_errors_only">Show only errors</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Continue</string>

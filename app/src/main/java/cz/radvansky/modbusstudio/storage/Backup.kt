@@ -6,6 +6,7 @@ import cz.radvansky.modbusstudio.R
 import cz.radvansky.modbusstudio.model.DeviceProfile
 import cz.radvansky.modbusstudio.model.MacroDefinition
 import cz.radvansky.modbusstudio.model.SmtpConfig
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -19,7 +20,8 @@ private const val MAX_BYTES = 5 * 1024 * 1024
 /** [settings] and [smtp] are null in old backups. [dir] has the unpacked files. */
 class Backup(
     val devices: List<DeviceProfile>, val macros: List<MacroDefinition>,
-    val settings: AppSettings? = null, val smtp: SmtpConfig? = null, val dir: File? = null
+    val settings: AppSettings? = null, val smtp: SmtpConfig? = null, val dir: File? = null,
+    val logs: List<LogInfo> = emptyList()
 )
 
 private val ATTACHMENT_NAME = Regex("[A-Za-z0-9-]+\\.(jpg|pdf|txt)")
@@ -28,11 +30,11 @@ private val ATTACHMENT_NAME = Regex("[A-Za-z0-9-]+\\.(jpg|pdf|txt)")
 class BackupException(@param:StringRes val text: Int, val item: String = "") : Exception(item)
 
 /** The mail settings are left out on purpose: a backup must never contain the password. */
-fun backupText(backup: Backup): String {
+fun backupText(backup: Backup, logs: List<LogInfo> = emptyList()): String {
     // A backup that could not be restored would be found out too late
     invalidItem(backup)?.let { throw BackupException(R.string.settings_backup_invalid, it) }
     return JSONObject().put("format", FORMAT)
-        .put("devices", devicesToJson(backup.devices)).put("macros", macrosToJson(backup.macros))
+        .put("devices", devicesToJson(backup.devices)).put("macros", macrosToJson(backup.macros)).put("logs", logsToJson(logs))
         .put("settings", backup.settings?.let(::settingsToJson)).put("smtp", backup.smtp?.let(::smtpToJson)).toString(2)
 }
 
@@ -42,7 +44,7 @@ fun parseBackup(text: String, dir: File): Backup {
         val o = JSONObject(text)
         if (o.getInt("format") !in 1..FORMAT) throw BackupException(R.string.settings_restore_format)
         Backup(devicesFromJson(o.getJSONArray("devices"), strict = true), macrosFromJson(o.getJSONArray("macros"), strict = true),
-            o.optJSONObject("settings")?.let(::settingsFromJson), o.optJSONObject("smtp")?.let { smtpFromJson(it) }, dir)
+            o.optJSONObject("settings")?.let(::settingsFromJson), o.optJSONObject("smtp")?.let { smtpFromJson(it) }, dir, logsFromJson(o.optJSONArray("logs") ?: JSONArray()))
     } catch (_: JSONException) {
         throw BackupException(R.string.settings_restore_damaged)
     } catch (_: IllegalArgumentException) {

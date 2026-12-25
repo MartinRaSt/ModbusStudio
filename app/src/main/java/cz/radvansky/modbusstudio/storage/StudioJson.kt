@@ -48,6 +48,14 @@ private fun attachments(o: JSONObject): List<Attachment> {
     return List(items.length()) { i -> items.getJSONObject(i).let { Attachment(it.getString("file"), it.getString("note")) } }
 }
 
+fun logsToJson(items: List<LogInfo>) = JSONArray().apply {
+    items.forEach { put(JSONObject().put("file", it.file).put("deviceId", it.deviceId ?: JSONObject.NULL).put("deviceName", it.deviceName).put("started", it.started)) }
+}
+
+fun logsFromJson(arr: JSONArray): List<LogInfo> = List(arr.length()) { i ->
+    arr.getJSONObject(i).let { LogInfo(it.getString("file"), if (it.isNull("deviceId")) null else it.getString("deviceId"), it.getString("deviceName"), it.getLong("started")) }
+}
+
 /** Without the folder for exports, which is a permission valid only in this tablet. */
 fun settingsToJson(s: AppSettings) = JSONObject().apply {
     put("textSize", s.textSize.name); put("theme", s.theme.name); put("recordToFile", s.recordToFile)

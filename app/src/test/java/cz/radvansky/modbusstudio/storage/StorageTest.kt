@@ -95,6 +95,12 @@ class StorageTest {
         assertThrows(IOException::class.java) { readText(folder.newFile().apply { writeBytes(byteArrayOf(65, 0, 66)) }) }
     }
 
+    @Test fun longLogKeepsTheNewestLines() {
+        val log = folder.newFile().apply { writeText("header\n1\n2\n3\n") }
+        assertEquals(listOf("1", "2", "3") to 0, readLog(log).let { it.lines to it.skipped })
+        assertEquals(listOf("2", "3") to 1, readLog(log, 2).let { it.lines to it.skipped })
+    }
+
     @Test fun encryptsThePassword() {
         fun key() = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val key = key()

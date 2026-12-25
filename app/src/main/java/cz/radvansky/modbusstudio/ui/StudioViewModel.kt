@@ -35,6 +35,7 @@ import cz.radvansky.modbusstudio.session.CommEvent
 import cz.radvansky.modbusstudio.session.ModbusSession
 import cz.radvansky.modbusstudio.storage.AppSettings
 import cz.radvansky.modbusstudio.storage.Backup
+import cz.radvansky.modbusstudio.storage.LogInfo
 import cz.radvansky.modbusstudio.storage.SettingsStore
 import cz.radvansky.modbusstudio.storage.StudioRepository
 import cz.radvansky.modbusstudio.transport.NoConverterException
@@ -95,6 +96,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     var run by mutableStateOf<ValueRun?>(null)
         private set
     var valuesFile by mutableStateOf<File?>(null)
+        private set
+
+    /** Newest first. */
+    var logs by mutableStateOf<List<LogInfo>>(emptyList())
         private set
 
     /** The address being tried, null when no scan is running. */
@@ -300,9 +305,10 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun record(event: CommEvent) = withContext(Dispatchers.Main) {
         lines.add(0, CommLine(lineId++, Date(), event))
         if (lines.size > MAX_LINES) lines.removeAt(lines.lastIndex)
-        if (!settings.recordToFile) return@withContext
+        val device = selectedDevice
+        if (!settings.recordToFile || device == null) return@withContext
         try {
-            withContext(Dispatchers.IO) { repo.appendLog(event) }
+            if (withContext(Dispatchers.IO) { repo.appendLog(event, device) }) refreshLogs()
         } catch (e: java.io.IOException) {
             // A full disk must not stop the communication, but the user has to know the log is off
             updateSettings(settings.copy(recordToFile = false))
@@ -315,6 +321,7 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        refreshLogs()
         viewModelScope.launch(Dispatchers.IO) { repo.attachments.deleteUnused(repo.loadDevices().flatMap { it.attachments }.map { it.file }.toSet()) }
     }
 
@@ -379,7 +386,18 @@ class StudioViewModel(app: Application) : AndroidViewModel(app) {
         persist { repo.saveSmtp(cfg) }
     }
 
+    fun refreshLogs() {
+        viewModelScope.launch { logs = withContext(Dispatchers.IO) { repo.logs() } }
+    }
+
+    fun startNewLog() {
+        repo.endLog()
+        message = UiText(R.string.logs_started)
+    }
+
     fun updateSettings(s: AppSettings) {
+        // Turning the recording on starts a new log
+        if (s.recordToFile && !settings.recordToFile) repo.endLog()
         settings = s
         settingsStore.save(s)
     }

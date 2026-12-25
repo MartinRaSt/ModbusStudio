@@ -27,13 +27,14 @@ import androidx.compose.ui.unit.dp
 import cz.radvansky.modbusstudio.R
 
 private enum class Screen(@param:StringRes val title: Int) {
-    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), VALUES(R.string.nav_values), COMMUNICATION(R.string.nav_communication), SETTINGS(R.string.nav_settings),
+    DEVICES(R.string.nav_devices), MACROS(R.string.nav_macros), VALUES(R.string.nav_values), COMMUNICATION(R.string.nav_communication), LOGS(R.string.nav_logs), SETTINGS(R.string.nav_settings),
     ABOUT(R.string.about_title)
 }
 
 @Composable
 fun StudioScreen(vm: StudioViewModel) {
     var screen by rememberSaveable { mutableStateOf(Screen.DEVICES) }
+    var logsDevice by rememberSaveable { mutableStateOf<String?>(null) }
     // Unsaved input survives a visit of another screen
     val saved = rememberSaveableStateHolder()
     KeepScreenOn(vm.busy)
@@ -46,10 +47,11 @@ fun StudioScreen(vm: StudioViewModel) {
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 saved.SaveableStateProvider(screen.name) { when (screen) {
-                    Screen.DEVICES -> DevicesScreen(vm)
+                    Screen.DEVICES -> DevicesScreen(vm) { logsDevice = it; screen = Screen.LOGS }
                     Screen.MACROS -> MacrosScreen(vm) { screen = Screen.VALUES }
                     Screen.VALUES -> ValuesScreen(vm)
                     Screen.COMMUNICATION -> CommunicationScreen(vm)
+                    Screen.LOGS -> LogsScreen(vm, logsDevice) { logsDevice = it }
                     Screen.SETTINGS -> SettingsScreen(vm)
                     Screen.ABOUT -> AboutScreen(vm)
                 } }

@@ -30,7 +30,7 @@ class StudioRepository(private val context: Context) {
     val valuesDir = writableDir(context.getExternalFilesDir(null), "values")
     val shotsDir = File(context.cacheDir, "shots").apply { mkdirs() }
 
-    private var activeLogFile: File? = null
+    private var activeLog: LogInfo? = null
     private val tsFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 
     val attachments = Attachments(context)
@@ -78,7 +78,7 @@ class StudioRepository(private val context: Context) {
 
     /** Everything except the mail password and the folder for exports, which are valid only in this tablet. */
     fun writeBackup(output: OutputStream, backup: Backup) {
-        val text = backupText(backup)
+        val text = backupText(backup, logs())
         val used = backup.devices.flatMap { it.attachments }.map { it.file }.distinct().map { "attachments" to attachments.file(it) }
         writeArchive(output, text, used + csvFiles(logsDir).map { "logs" to it } + csvFiles(valuesDir).map { "values" to it })
     }
@@ -102,8 +102,10 @@ class StudioRepository(private val context: Context) {
 
     /** Adds recordings from the backup to those in the tablet, never overwrites one. */
     fun restoreRecordings(backup: Backup) {
+        val names = HashMap<String, String>()
         for ((folder, dir) in listOf("logs" to logsDir, "values" to valuesDir)) for (file in csvFiles(File(backup.dir, folder))) {
             val same = File(dir, file.name)
+            if (dir == logsDir) names[file.name] = file.name
             if (same.exists() && same.length() == file.length()) continue
             val target = unusedFile(dir, file.nameWithoutExtension)
             try {
@@ -112,9 +114,10 @@ class StudioRepository(private val context: Context) {
                 target.delete()
                 throw e
             }
-            // The app continues in the newest log, which must not be a restored one
+            if (dir == logsDir) names[file.name] = target.name
             target.setLastModified(file.lastModified())
         }
+        write { db -> for (log in backup.logs) names[log.file]?.let { db.saveLog(log.copy(file = it)) } }
         restoreDir.deleteRecursively()
     }
 
@@ -155,13 +158,31 @@ class StudioRepository(private val context: Context) {
         smtpPasswordLost = false
     }
 
+    /** The next message starts a new log. */
     @Synchronized
-    fun startNewLog(): File {
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val f = unusedFile(logsDir, "modbus_$stamp")
-        f.writeText("timestamp;direction;mode;payload;detail\n")
-        activeLogFile = f
-        return f
+    fun endLog() { activeLog = null }
+
+    private fun startLog(device: DeviceProfile): LogInfo {
+        val now = Date()
+        val file = unusedFile(logsDir, "modbus_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(now))
+        file.writeText("timestamp;direction;mode;payload;detail\n")
+        return LogInfo(file.name, device.id, device.name, now.time).also { log -> write { it.saveLog(log) } }
+    }
+
+    fun logFile(log: LogInfo) = File(logsDir, log.file)
+
+    /** Newest first. Files are what counts: those unknown to the database are listed too, records without a file are not. */
+    fun logs(): List<LogInfo> {
+        val known = database.readableDatabase.logs().associateBy { it.file }
+        return csvFiles(logsDir).map { (known[it.name] ?: LogInfo(it.name, null, "", it.lastModified())).copy(size = it.length()) }.sortedByDescending { it.started }
+    }
+
+    @Synchronized
+    fun deleteLog(log: LogInfo) {
+        if (activeLog?.file == log.file) activeLog = null
+        val file = logFile(log)
+        if (!file.delete() && file.exists()) throw IOException(log.file)
+        write { it.delete("logs", "file = ?", arrayOf(log.file)) }
     }
 
     private fun unusedFile(dir: File, name: String): File =
@@ -179,18 +200,12 @@ class StudioRepository(private val context: Context) {
         file.appendText((listOf(time) + sample.values.map { it?.toString() ?: "" }).joinToString(";", postfix = "\n"))
     }
 
-    /** After a restart continues in the newest log. */
-    @Synchronized
-    fun currentLogFile(): File = activeLogFile?.takeIf { it.exists() }
-        ?: csvFiles(logsDir).maxByOrNull { it.lastModified() }?.also { activeLogFile = it }
-        ?: startNewLog()
-
     fun csvFiles(dir: File): List<File> = dir.listFiles { f -> f.extension == "csv" }?.sortedBy { it.name } ?: emptyList()
 
     /** Files that can be deleted now, see [oldRecordings]. */
     @Synchronized
     fun oldRecordings(shownValues: File?, busy: Boolean): List<File> =
-        oldRecordings(csvFiles(logsDir), csvFiles(valuesDir), activeLogFile?.takeIf { it.exists() }, shownValues, busy)
+        oldRecordings(csvFiles(logsDir), csvFiles(valuesDir), activeLog?.let(::logFile)?.takeIf { it.exists() }, shownValues, busy)
 
     /** An interrupted write keeps the old content. */
     private fun replaceText(file: File, text: String) {
@@ -207,8 +222,11 @@ class StudioRepository(private val context: Context) {
         atomic.finishWrite(out)
     }
 
+    /** Every log belongs to one device. Returns whether a new one was started. */
     @Synchronized
-    fun appendLog(event: CommEvent) {
+    fun appendLog(event: CommEvent, device: DeviceProfile): Boolean {
+        val current = activeLog?.takeIf { it.deviceId == device.id && logFile(it).exists() }
+        val log = current ?: startLog(device).also { activeLog = it }
         val info = event.info
         val mode = (if (event.simulated) "SIM " else if (event.network) "TCP " else "") + (info?.let { "FC%02X".format(Locale.US, it.function) } ?: "RAW")
         val detail = listOfNotNull(
@@ -218,7 +236,8 @@ class StudioRepository(private val context: Context) {
             info?.count?.let { "count=$it" },
             info?.values?.takeIf { it.isNotEmpty() }?.joinToString(" ", "values=")
         ).joinToString(" ")
-        currentLogFile().appendText("${tsFmt.format(Date())};${event.direction};$mode;${event.bytes.toHex()};$detail\n")
+        logFile(log).appendText("${tsFmt.format(Date())};${event.direction};$mode;${event.bytes.toHex()};$detail\n")
+        return current == null
     }
 }
 

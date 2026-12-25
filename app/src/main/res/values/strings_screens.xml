@@ -10,7 +10,7 @@
     <string name="device_summary">Address %1$d, speed %2$d, parity: %3$s, stop bits: %4$d</string>
     <string name="device_summary_order">Word order: %1$s</string>
     <string name="device_delete_title">Delete this device?</string>
-    <string name="device_delete_text">The device “%1$s” will be deleted together with its photos, documents and macros (number of macros: %2$d). This cannot be undone.</string>
+    <string name="device_delete_text">The device “%1$s” will be deleted together with its photos, documents and macros (number of macros: %2$d). Its communication logs stay. This cannot be undone.</string>
     <string name="device_name">Name</string>
     <string name="device_address">Device address (1 to 247)</string>
     <string name="device_baud">Communication speed (Bd)</string>
@@ -58,13 +58,8 @@
     <string name="settings_theme_system">same as the tablet</string>
     <string name="settings_theme_light">light background</string>
     <string name="settings_theme_dark">dark background</string>
-    <string name="settings_log">Communication log</string>
-    <string name="settings_log_record">Record the communication to a file</string>
-    <string name="settings_log_new">Start a new log file</string>
     <string name="settings_log_share">Share the log</string>
     <string name="settings_log_mail">Send the log by e-mail</string>
-    <string name="settings_log_started">A new log file was started: %1$s</string>
-    <string name="settings_log_error">The log file cannot be created: %1$s</string>
     <string name="settings_log_size">Number of files: %1$d, total size: %2$s</string>
     <string name="settings_data">Data and export</string>
     <string name="settings_data_logs">Communication logs are stored in this folder:\n%1$s</string>
@@ -130,7 +125,6 @@
     <string name="settings_mail_unsaved">The changes are not saved yet.</string>
     <string name="settings_mail_save">Save the e-mail settings</string>
     <string name="settings_mail_saved">The e-mail settings were saved.</string>
-    <string name="settings_mail_missing">First fill in and save the mail server and the “Send to” address in the E-mail section below.</string>
 
     <string name="about_title">About the app</string>
     <string name="about_version">Version %1$s (build %2$d)</string>
@@ -164,4 +158,20 @@
     <string name="document_unnamed">Document without a name</string>
     <string name="document_failed">A document could not be added. Only PDF and plain text (up to 1 MB) can be used, not damaged or locked with a password.</string>
     <string name="attachment_remove">Remove</string>
+    <string name="nav_logs">Logs</string>
+    <string name="logs_all">All devices</string>
+    <string name="logs_new">Start a new log</string>
+    <string name="logs_started">The next message will start a new log.</string>
+    <string name="logs_none">There is no log here yet. Turn on the recording and send a command.</string>
+    <string name="logs_open">Open</string>
+    <string name="logs_back">Back to the list</string>
+    <string name="logs_count">Logs (%1$d)</string>
+    <string name="logs_unknown_device">Device not known</string>
+    <string name="logs_delete_title">Delete this log?</string>
+    <string name="logs_print">Print</string>
+    <string name="logs_print_failed">Printing is not available on this tablet.</string>
+    <string name="logs_save">Save a copy</string>
+    <string name="logs_saved">The copy was saved.</string>
+    <string name="logs_save_failed">The copy could not be saved.</string>
+    <string name="logs_skipped">The log is long. The newest %1$d lines are shown, %2$d older ones are only in the file.</string>
 </resources>

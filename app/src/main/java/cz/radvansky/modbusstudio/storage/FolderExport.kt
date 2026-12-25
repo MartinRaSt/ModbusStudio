@@ -79,7 +79,7 @@ fun isDiskFull(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(10
 
 /** Everything except the log being written, the values shown now and the values of a run in progress. */
 fun oldRecordings(logs: List<File>, values: List<File>, activeLog: File?, shownValues: File?, busy: Boolean): List<File> {
-    // After a restart the app continues in the newest log
+    // The newest log stays, the user may have just made it
     val log = activeLog ?: logs.maxByOrNull { it.lastModified() }
     val running = if (busy) values.maxByOrNull { it.lastModified() } else null
     return (logs + values) - setOfNotNull(log, shownValues, running)

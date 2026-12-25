@@ -9,6 +9,8 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cz.radvansky.modbusstudio.model.*
+import cz.radvansky.modbusstudio.session.CommEvent
+import cz.radvansky.modbusstudio.session.Direction
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -92,6 +94,23 @@ class DatabaseTest {
         assertTrue(repo.attachments.file("p.jpg").exists())
     }
 
+    private val event = CommEvent(Direction.TX, byteArrayOf(1, 3), null, null, false, false)
+
+    @Test
+    fun everyDeviceHasItsOwnLogs() {
+        val repo = StudioRepository(context)
+        File(repo.logsDir, "modbus_old.csv").writeText("header\nline\n")
+        assertTrue(repo.appendLog(event, device))
+        assertFalse(repo.appendLog(event, device))
+        assertTrue(repo.appendLog(event, device.copy(id = "d2", name = "Heater")))
+        repo.endLog()
+        assertTrue(repo.appendLog(event, device))
+        assertEquals(listOf(null, "d1", "d1", "d2"), repo.logs().map { it.deviceId }.sortedBy { it ?: "" })
+        repo.logs().filter { it.deviceId == "d1" }.forEach(repo::deleteLog)
+        assertEquals(setOf(null, "d2"), StudioRepository(context).logs().map { it.deviceId }.toSet())
+        assertTrue(repo.appendLog(event, device))
+    }
+
     private fun source(name: String, write: (java.io.OutputStream) -> Unit): Uri =
         Uri.fromFile(File(context.cacheDir, name).apply { outputStream().use(write) })
 
@@ -108,7 +127,9 @@ class DatabaseTest {
         ))
         assertEquals(listOf("jpg", "pdf", "jpg", "txt"), saved.attachments.map { it.file.substringAfter('.') })
         assertEquals(2, pdfPage(first.attachments.file(saved.documents.first().file), 1).count)
-        first.startNewLog().appendText("line\n")
+        first.appendLog(event, device)
+        assertEquals(listOf("d1" to "Pump"), first.logs().map { it.deviceId to it.deviceName })
+        val logged = first.logs()
         val settings = AppSettings(TextSize.LARGEST, ThemeMode.DARK, false, "content://x", true, "192.168.4.10", 8899)
         val out = ByteArrayOutputStream()
         first.writeBackup(out, Backup(listOf(saved), listOf(macro), settings, SmtpConfig("host", 25, "me", "secret")))
@@ -125,7 +146,8 @@ class DatabaseTest {
         assertEquals(settings.copy(exportFolder = null), backup.settings)
         assertEquals(SmtpConfig("host", 25, "me"), backup.smtp)
         assertTrue(saved.attachments.all { second.attachments.file(it.file).length() > 0 })
-        assertTrue(second.csvFiles(second.logsDir).single().readText().endsWith("line\n"))
+        assertEquals(logged, second.logs())
+        assertEquals(1, readLog(second.logFile(second.logs().single())).lines.size)
     }
 
     @Test

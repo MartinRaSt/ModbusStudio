@@ -49,8 +49,14 @@ without an answer is repeated as set in the device; a write is never repeated.
 Each line shows the time, SENT, RECEIVED or ERROR, the bytes and their meaning, also for macros.
 Over the network the first 6 bytes are the network header. The
 newest line is at the bottom and the log follows it, unless you scroll up. The bar on the right can be
-dragged. The screen keeps the last 2000 records. "Record the communication to a file" turns the CSV file on and off.
-Files are shared or e-mailed from **Settings**.
+dragged. The screen keeps the last 2000 records. "Record the communication" turns the recording on and off.
+
+**Logs** in the menu, or the button **Logs** of a device, shows the recorded logs. A new one is started by the first
+message after the recording is turned on, another device is chosen, the app is started, or **Start a new log** is
+pressed. An opened log can be printed (or saved as PDF in the print window), e-mailed, shared with another app, or
+saved as a copy. Logs of a deleted device, and logs older than version 1.8, are under **All devices**.
+
+A log is a CSV file with these columns:
 
 | Column | Meaning |
 |---|---|

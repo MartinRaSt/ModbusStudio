@@ -31,6 +31,8 @@ StudioViewModel -> ModbusSession -> ModbusTransport: UsbTransport, TcpTransport 
   `devices.json` and `macros.json`, which stay in place.
 - Photos and documents are in `files/attachments`, the table `attachments` holds their names and notes. A file never
   changes; files no device uses are deleted at start when they are more than a day old.
+- Recorded logs are CSV files; the table `logs` tells the device and the start of each. The first message after the
+  recording was turned on, the device was changed or the app started creates a new one.
 - A backup is a ZIP: `attachments/`, `logs/`, `values/` and, last, `backup.json` with devices, macros and
   settings. `StudioRepository.openBackup` unpacks and checks all of it before anything is replaced.
   Older backups, a JSON file only, can be restored too.

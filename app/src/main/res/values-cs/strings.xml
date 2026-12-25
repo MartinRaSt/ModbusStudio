@@ -115,7 +115,7 @@
     <string name="confirm_write_yes">Zapsat</string>
     <string name="confirm_macro_text">Makro %1$s změní nastavení nebo stav zařízení.</string>
     <string name="log_title">Co se děje na lince</string>
-    <string name="log_record">Zaznamenávat komunikaci do souboru</string>
+    <string name="log_record">Zaznamenávat komunikaci</string>
     <string name="log_errors_only">Zobrazit jen chyby</string>
     <string name="log_pause">Pozastavit</string>
     <string name="log_resume">Pokračovat</string>

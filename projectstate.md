@@ -14,6 +14,7 @@ USB to RS485 converter. Design: [2026-12-23](documentation/2026-12-23-complete-a
 
 ## Done (2026-12-25)
 
+- Version 1.8: list of recorded logs of each device with view, print, e-mail, share and save; database version 3
 - Version 1.7: macros grouped by device and for all devices, more standard speeds, endian names of word orders
 - Version 1.6: any number of photos and documents (PDF, text) of a device with notes, database version 2
 - Version 1.5: SQLite database with migrations, photo and PDF of a device, complete backup

@@ -16,7 +16,7 @@ converter connected through USB OTG, or over the network with Modbus TCP. Writte
 | Commands from a form: functions 01-06, 15, 16, start address, count in registers, bytes or values | Done |
 | Commands typed in HEX, CRC checked or added automatically, can be turned off | Done |
 | Modbus TCP over Wi-Fi | Done, not tested with a real converter |
-| Communication log with sent and received bytes, recording to CSV, share and e-mail | Done, e-mail not tested |
+| Communication log with sent and received bytes, recording to CSV, list of logs of a device, print, save, share and e-mail | Done, e-mail and printing on paper not tested |
 | Simulated device for trying the app without hardware | Done |
 | Macros per device: form or script, repetition with an interval, calculations | Done |
 | Values: chart, statistics, table, CSV and picture | Done |

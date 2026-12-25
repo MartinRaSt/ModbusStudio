@@ -1,7 +1,6 @@
 // File: ModbusStudio/app/src/main/java/cz/radvansky/modbusstudio/ui/SettingsScreen.kt
 package cz.radvansky.modbusstudio.ui
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
@@ -56,7 +55,6 @@ fun SettingsScreen(vm: StudioViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         ConnectionSection(vm)
         AppearanceSection(vm)
-        LogSection(vm, data)
         DataSection(vm, data)
         MailSection(vm)
     }
@@ -106,43 +104,6 @@ private fun AppearanceSection(vm: StudioViewModel) = Section(stringResource(R.st
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LogSection(vm: StudioViewModel, data: DataViewModel) {
-    val context = LocalContext.current
-    val activity = context as? Activity
-    val scope = rememberCoroutineScope()
-    fun withLogFile(open: () -> File, use: (File) -> Unit) {
-        scope.launch {
-            try {
-                use(withContext(Dispatchers.IO) { open() })
-            } catch (e: IOException) {
-                vm.message = UiText(R.string.settings_log_error, e.message ?: e.javaClass.simpleName, isError = true)
-            }
-            data.filesChanged()
-        }
-    }
-
-    fun send(useSmtp: Boolean) = withLogFile(vm.repo::currentLogFile) { file ->
-        if (activity != null) vm.sendFile(activity, file, useSmtp, context.getString(R.string.settings_mail_subject, file.name))
-    }
-
-    Section(stringResource(R.string.settings_log)) {
-        BigSwitch(stringResource(R.string.settings_log_record), vm.settings.recordToFile, { vm.updateSettings(vm.settings.copy(recordToFile = it)) })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigOutlinedButton(stringResource(R.string.settings_log_new), {
-                withLogFile(vm.repo::startNewLog) { vm.message = UiText(R.string.settings_log_started, it.name) }
-            })
-            BigOutlinedButton(stringResource(R.string.settings_log_share), { send(false) })
-            BigOutlinedButton(stringResource(R.string.settings_log_mail), {
-                if (vm.smtp.host.isBlank() || vm.smtp.toAddress.isBlank()) vm.message = UiText(R.string.settings_mail_missing, isError = true)
-                else if (vm.repo.smtpPasswordLost) vm.message = UiText(R.string.settings_mail_password_lost, isError = true)
-                else send(true)
-            }, enabled = vm.message?.id != R.string.message_sending)
-        }
-    }
-}
-
 /** Work with files that continues when the tablet is rotated or another screen is opened. */
 class DataViewModel : ViewModel() {
     /** What is being done now; null when nothing is. */
@@ -154,8 +115,6 @@ class DataViewModel : ViewModel() {
     /** Waiting for a confirmation. */
     var toDelete by mutableStateOf<List<File>?>(null)
     var toRestore by mutableStateOf<Backup?>(null)
-
-    fun filesChanged() { changes++ }
 
     /** Runs [work] off the main thread and shows the message it returns, or [failed]. */
     private fun start(vm: StudioViewModel, failed: Int, work: suspend () -> UiText?) {
@@ -175,7 +134,7 @@ class DataViewModel : ViewModel() {
                 }
             } finally {
                 progress = null
-                filesChanged()
+                changes++
             }
         }
     }
@@ -185,6 +144,13 @@ class DataViewModel : ViewModel() {
         val result = exportFiles(resolver, folder, files) { progress = UiText(R.string.settings_export_progress, it, files.size) }
         UiText(R.string.settings_export_done, result.copied, result.skipped)
     }
+
+    fun saveCopy(vm: StudioViewModel, resolver: ContentResolver, file: File, target: Uri) = start(vm, R.string.logs_save_failed) {
+        writeDocument(resolver, target) { out -> file.inputStream().use { it.copyTo(out) } }
+        UiText(R.string.logs_saved)
+    }
+
+    fun deleteLog(vm: StudioViewModel, log: LogInfo) = start(vm, R.string.settings_delete_failed) { vm.repo.deleteLog(log); null }
 
     fun findOld(vm: StudioViewModel) {
         val busy = vm.busy

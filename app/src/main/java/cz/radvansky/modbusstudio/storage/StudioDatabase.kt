@@ -45,7 +45,9 @@ internal val MIGRATIONS: List<List<String>> = listOf(
             note, timeout_ms, retries, ignore_echo FROM devices""",
         "DROP TABLE devices",
         "ALTER TABLE devices_new RENAME TO devices"
-    )
+    ),
+    // The list of recorded logs, their lines are in files
+    listOf("CREATE TABLE logs (file TEXT PRIMARY KEY NOT NULL, device_id TEXT, device_name TEXT NOT NULL, started INTEGER NOT NULL)")
 )
 
 /** Android would delete a damaged database; keeping it leaves a chance to rescue the data. */
@@ -121,8 +123,18 @@ internal fun SQLiteDatabase.macros(): List<MacroDefinition> = all("macros") {
     )
 }
 
-private fun <T> SQLiteDatabase.all(table: String, row: Cursor.() -> T): List<T> =
-    query(table, null, null, null, null, null, "position").use { c -> List(c.count) { c.moveToNext(); c.row() } }
+internal fun SQLiteDatabase.logs(): List<LogInfo> = all("logs", "started") {
+    LogInfo(text("file"), getString(getColumnIndexOrThrow("device_id")), text("device_name"), getLong(getColumnIndexOrThrow("started")))
+}
+
+internal fun SQLiteDatabase.saveLog(log: LogInfo) {
+    replaceOrThrow("logs", null, ContentValues().apply {
+        put("file", log.file); put("device_id", log.deviceId); put("device_name", log.deviceName); put("started", log.started)
+    })
+}
+
+private fun <T> SQLiteDatabase.all(table: String, order: String = "position", row: Cursor.() -> T): List<T> =
+    query(table, null, null, null, null, null, order).use { c -> List(c.count) { c.moveToNext(); c.row() } }
 
 private fun Cursor.text(column: String): String = getString(getColumnIndexOrThrow(column))
 private fun Cursor.int(column: String): Int = getInt(getColumnIndexOrThrow(column))

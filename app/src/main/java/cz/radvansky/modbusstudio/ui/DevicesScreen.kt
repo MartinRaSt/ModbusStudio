@@ -52,7 +52,7 @@ internal fun numberIn(text: String, range: IntRange): Int? = text.trim().toIntOr
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DevicesScreen(vm: StudioViewModel) {
+fun DevicesScreen(vm: StudioViewModel, onLogs: (deviceId: String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -89,7 +89,7 @@ fun DevicesScreen(vm: StudioViewModel) {
             }
         }
         items(vm.devices, key = { it.id }) { d ->
-            DeviceCard(vm, d, onPhotos = { photosId = d.id }, onDocuments = { documentsId = d.id }, onEdit = { editId = d.id; editing = true }, onDelete = { deleteId = d.id })
+            DeviceCard(vm, d, onPhotos = { photosId = d.id }, onDocuments = { documentsId = d.id }, onLogs = { onLogs(d.id) }, onEdit = { editId = d.id; editing = true }, onDelete = { deleteId = d.id })
         }
     }
     vm.devices.find { it.id == photosId && it.photos.isNotEmpty() }?.let { d -> PhotosViewer(d.name, d.photos, vm.repo.attachments) { photosId = null } }
@@ -105,7 +105,7 @@ fun DevicesScreen(vm: StudioViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceCard(vm: StudioViewModel, d: DeviceProfile, onPhotos: () -> Unit, onDocuments: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun DeviceCard(vm: StudioViewModel, d: DeviceProfile, onPhotos: () -> Unit, onDocuments: () -> Unit, onLogs: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     val selected = d.id == vm.selectedDeviceId
     val frame = if (selected) Modifier.border(4.dp, MaterialTheme.colorScheme.primary, CardDefaults.shape) else Modifier
     Section(d.name, frame.clip(CardDefaults.shape).selectable(selected, enabled = !vm.busy, role = Role.RadioButton) { vm.selectDevice(d.id) }) {
@@ -125,6 +125,8 @@ private fun DeviceCard(vm: StudioViewModel, d: DeviceProfile, onPhotos: () -> Un
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (d.documents.isNotEmpty()) BigOutlinedButton(stringResource(R.string.document_open, d.documents.size), onDocuments)
+            val logs = vm.logs.count { it.deviceId == d.id }
+            if (logs > 0) BigOutlinedButton(stringResource(R.string.logs_count, logs), onLogs)
             BigOutlinedButton(stringResource(R.string.edit), onEdit, enabled = !vm.busy)
             BigOutlinedButton(stringResource(R.string.delete), onDelete, enabled = !vm.busy)
         }
